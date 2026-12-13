@@ -1,0 +1,70 @@
+name: Subnest
+options:
+  bundleIdPrefix: com.xx
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Subnest:
+    type: application
+    platform: iOS
+    sources:
+      # 含 Icons/ 下备用图标 PNG，XcodeGen 会按资源文件打进 App 包根目录
+      - Subnest
+    info:
+      path: Subnest/Info.plist
+      properties:
+        CFBundleDisplayName: Subnest
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleIcons:
+          CFBundleAlternateIcons:
+            ElegantNest:
+              CFBundleIconFiles:
+                - AppIcon-ElegantNest
+              UIPrerenderedIcon: false
+            SilkS:
+              CFBundleIconFiles:
+                - AppIcon-SilkS
+              UIPrerenderedIcon: false
+            MoonWaves:
+              CFBundleIconFiles:
+                - AppIcon-MoonWaves
+              UIPrerenderedIcon: false
+            Violet:
+              CFBundleIconFiles:
+                - AppIcon-Violet
+              UIPrerenderedIcon: false
+            Teal:
+              CFBundleIconFiles:
+                - AppIcon-Teal
+              UIPrerenderedIcon: false
+            Gold:
+              CFBundleIconFiles:
+                - AppIcon-Gold
+              UIPrerenderedIcon: false
+            Sunset:
+              CFBundleIconFiles:
+                - AppIcon-Sunset
+              UIPrerenderedIcon: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xx.subnest
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+schemes:
+  Subnest:
+    build:
+      targets:
+        Subnest: all
+    run:
+      config: Debug
+    archive:
+      config: Release
