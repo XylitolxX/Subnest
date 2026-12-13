@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 import Combine
 
-// MARK: - 动效工具（v5）
+// MARK: - 动效工具
 //
-// 统一管理全 App 动效：克制、高级感，以 spring 为主。
+// 统一动效语言（v10）：渐进渐出为主——淡入淡出 + 轻微缩放 + 模糊过渡，
+// spring 柔和带呼吸感，少用生硬位移。所有曲线集中在此，改一处全生效。
 // 设置 → 个性化 →「动效」开关（@AppStorage "animationsEnabled"，默认开）
 // 关闭后所有自定义动画直接跳到终态，系统 sheet / 导航动画不受影响。
 
@@ -16,22 +17,22 @@ enum Motion {
 
     /// 通用 spring：卡片入场、列表增删、容器形变
     static var spring: Animation {
-        .spring(response: 0.5, dampingFraction: 0.86)
+        .spring(response: 0.58, dampingFraction: 0.86)
     }
 
     /// 轻快 spring：选中态滑动、勾选切换
     static var snappy: Animation {
-        .spring(response: 0.38, dampingFraction: 0.82)
+        .spring(response: 0.45, dampingFraction: 0.85)
     }
 
     /// 按压反馈 spring（低阻尼，松开带一点回弹）
     static var press: Animation {
-        .spring(response: 0.3, dampingFraction: 0.55)
+        .spring(response: 0.35, dampingFraction: 0.62)
     }
 
     /// 液态滑动 spring：Dock 高亮、分类胶囊等，低阻尼带轻微过冲
     static var liquid: Animation {
-        .spring(response: 0.45, dampingFraction: 0.72)
+        .spring(response: 0.52, dampingFraction: 0.78)
     }
 }
 
@@ -152,8 +153,9 @@ extension View {
     func headerShrink(progress: CGFloat) -> some View {
         let p = Motion.enabled ? progress : 0
         return self
-            .scaleEffect(1 - 0.07 * p, anchor: .leading)
-            .opacity(1 - 0.30 * p)
+            .scaleEffect(1 - 0.05 * p, anchor: .leading)
+            .opacity(1 - 0.35 * p)
+            .blur(radius: 1.5 * p)
             .offset(y: -4 * p)
     }
 }
@@ -203,7 +205,8 @@ struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
-            .opacity(configuration.isPressed ? 0.88 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .brightness(configuration.isPressed ? -0.03 : 0)
             .shadow(color: Color.black.opacity(configuration.isPressed ? 0.04 : 0.10),
                     radius: configuration.isPressed ? 3 : 9,
                     x: 0, y: configuration.isPressed ? 1 : 4)
@@ -214,7 +217,7 @@ struct PressableButtonStyle: ButtonStyle {
 
 // MARK: - 卡片入场
 
-/// 首次出现时淡入 + 上移 + 轻微缩放，按 index 依次延迟（stagger）。
+/// 首次出现时渐进渐出：淡入 + 微缩放 + 模糊消散，按 index 依次延迟（stagger）。
 /// 只播一次：切页回来、列表滚动复用都不重复；动效关闭时直接显示。
 struct EntranceModifier: ViewModifier {
     @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
@@ -225,12 +228,13 @@ struct EntranceModifier: ViewModifier {
         let visible = shown || !animationsEnabled
         return content
             .opacity(visible ? 1 : 0)
-            .offset(y: visible ? 0 : 18)
-            .scaleEffect(visible ? 1 : 0.985)
+            .offset(y: visible ? 0 : 10)
+            .scaleEffect(visible ? 1 : 0.97)
+            .blur(radius: visible ? 0 : 6)
             .onAppear {
                 guard !shown else { return }
                 if animationsEnabled {
-                    let delay = min(Double(index), 8) * 0.06
+                    let delay = min(Double(index), 10) * 0.09
                     withAnimation(Motion.spring.delay(delay)) {
                         shown = true
                     }
@@ -258,7 +262,7 @@ struct NumericRollModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contentTransition(.numericText(value: value))
-            .animation(animationsEnabled ? .spring(response: 0.5, dampingFraction: 0.9) : nil,
+            .animation(animationsEnabled ? .spring(response: 0.6, dampingFraction: 0.88) : nil,
                        value: value)
     }
 }
@@ -266,5 +270,25 @@ struct NumericRollModifier: ViewModifier {
 extension View {
     func numericRoll(_ value: Double) -> some View {
         modifier(NumericRollModifier(value: value))
+    }
+}
+
+// MARK: - 渐进渐出过渡
+
+/// 模糊过渡修饰器：配合 opacity/scale 做柔和的渐进渐出
+struct BlurModifier: ViewModifier {
+    var radius: CGFloat
+    func body(content: Content) -> some View {
+        content.blur(radius: radius)
+    }
+}
+
+extension AnyTransition {
+    /// 统一的渐进渐出：淡入淡出 + 微缩放 + 模糊，列表增删/重排/弹窗内容共用
+    static var softFade: AnyTransition {
+        .opacity
+            .combined(with: .scale(scale: 0.97))
+            .combined(with: .modifier(active: BlurModifier(radius: 5),
+                                      identity: BlurModifier(radius: 0)))
     }
 }

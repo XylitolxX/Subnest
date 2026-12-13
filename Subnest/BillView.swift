@@ -45,6 +45,7 @@ struct BillView: View {
     @State private var period: ChartPeriod = .monthly
     @State private var distributionSegment: BillSegment = .all
     @State private var showingDaily = false
+    @State private var showingAnalysis = false
     /// 柱状图生长进度（0→1，首次出现时动画）
     @State private var chartProgress: Double = 0
     /// 支出分布条生长进度
@@ -77,18 +78,34 @@ struct BillView: View {
                     .entrance(0)
                 gradientCard
                     .entrance(1)
-                highlightRow
-                    .entrance(2)
                 chartCard
-                    .entrance(3)
+                    .entrance(2)
                 distributionCard
-                    .entrance(4)
-                Text("循环订阅按续费计划计入，买断仅在购买日期计入一次，未来日期标为预计；流水按消费日期计入。两者独立统计，不会自动合并或去重。退款会抵扣当月流水支出。外币订阅在汇总中按近似汇率折算人民币。")
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-                    .entrance(5)
+                    .entrance(3)
+                Button(action: { showingAnalysis = true }) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(theme.color.opacity(0.15))
+                            Image(systemName: "chart.bar.xaxis")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(theme.color)
+                        }
+                        .frame(width: 32, height: 32)
+                        Text("更多分析")
+                            .foregroundColor(.primary)
+                        Spacer()
+                        Text("最贵 · 每日账单")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(Color(.systemGray3))
+                    }
+                    .cardStyle(padding: 14)
+                }
+                .buttonStyle(PressableButtonStyle(scale: 0.98))
+                .entrance(4)
             }
             .padding(16)
             .padding(.bottom, 24)
@@ -98,10 +115,61 @@ struct BillView: View {
         .onChange(of: period) { _, _ in Haptics.selection() }
         .onChange(of: distributionSegment) { _, _ in Haptics.selection() }
         .pageBackground()
+        .sheet(isPresented: $showingAnalysis) {
+            analysisSheet
+        }
         .sheet(isPresented: $showingDaily) {
             DailyBillView(month: month)
                 .environmentObject(store)
         }
+    }
+
+    /// 更多分析二级页：最贵订阅/消费、每日账单入口、统计口径说明
+    private var analysisSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    highlightRow
+                        .entrance(0)
+                    Button(action: {
+                        showingAnalysis = false
+                        showingDaily = true
+                    }) {
+                        HStack(spacing: 12) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(theme.color.opacity(0.15))
+                                Image(systemName: "calendar")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(theme.color)
+                            }
+                            .frame(width: 32, height: 32)
+                            Text("每日账单")
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(Color(.systemGray3))
+                        }
+                        .cardStyle(padding: 14)
+                    }
+                    .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .entrance(1)
+                    Text("循环订阅按续费计划计入，买断仅在购买日期计入一次，未来日期标为预计；流水按消费日期计入。两者独立统计，不会自动合并或去重。退款会抵扣当月流水支出。外币订阅在汇总中按近似汇率折算人民币。")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
+                        .entrance(2)
+                }
+                .padding(Design.pagePadding)
+                .padding(.bottom, 24)
+            }
+            .pageBackground()
+            .navigationTitle("更多分析")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
     }
 
     // MARK: 头部
@@ -117,9 +185,6 @@ struct BillView: View {
                     .foregroundColor(.secondary)
             }
             Spacer()
-            CircleButton(systemName: "calendar") {
-                showingDaily = true
-            }
         }
         .padding(.top, 8)
     }
@@ -146,10 +211,6 @@ struct BillView: View {
                 }
                 .buttonStyle(PressableButtonStyle(scale: 0.85))
                 Spacer()
-                Button("每日账单") { showingDaily = true }
-                    .font(.subheadline)
-                    .foregroundColor(theme.color)
-                    .buttonStyle(PressableButtonStyle(scale: 0.94))
             }
 
             HStack(alignment: .top) {
@@ -559,7 +620,7 @@ struct BillView: View {
                         .animation(Motion.enabled ? Motion.spring : nil, value: item.amount)
                         .animation(Motion.enabled ? Motion.spring : nil, value: maxValue)
                     }
-                    .transition(.opacity)
+                    .transition(.softFade)
                 }
             }
         }
@@ -574,80 +635,6 @@ struct BillView: View {
                 }
             } else {
                 distributionProgress = 1
-            }
-        }
-    }
-}
-
-// MARK: - 每日账单
-
-struct DailyBillView: View {
-    @EnvironmentObject private var store: Store
-    @Environment(\.dismiss) private var dismiss
-    var month: Date
-
-    private var dailyItems: [(day: Date, income: Double, expense: Double)] {
-        let records = store.transactionsInMonth(month)
-        var dict: [Date: (income: Double, expense: Double)] = [:]
-        for record in records {
-            let day = DateUtil.startOfDay(record.date)
-            var entry = dict[day] ?? (income: 0, expense: 0)
-            switch record.type {
-            case .income:
-                entry.income += record.amount
-            case .expense:
-                entry.expense += record.amount
-            case .refund:
-                entry.expense -= record.amount
-            case .transfer:
-                break
-            }
-            dict[day] = entry
-        }
-        return dict
-            .map { (day: $0.key, income: $0.value.income, expense: $0.value.expense) }
-            .sorted { $0.day > $1.day }
-    }
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if dailyItems.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 40))
-                            .foregroundColor(.secondary)
-                        Text("这个月还没有流水")
-                            .font(.headline)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .pageBackground()
-                } else {
-                    List {
-                        ForEach(Array(dailyItems.enumerated()), id: \.offset) { _, item in
-                            HStack {
-                                Text(Format.date(item.day))
-                                    .font(.subheadline)
-                                Spacer()
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text("支出 \(Format.money(item.expense))")
-                                        .font(.subheadline)
-                                        .fontWeight(.semibold)
-                                    Text("收入 \(Format.money(item.income))")
-                                        .font(.footnote)
-                                        .foregroundColor(.green)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("每日账单 · \(Format.monthTitle(month))")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
             }
         }
     }

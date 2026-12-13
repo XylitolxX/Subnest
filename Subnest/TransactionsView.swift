@@ -21,6 +21,8 @@ struct TransactionsView: View {
     @State private var isRecognizing = false
     @State private var ocrFailed = false
     @State private var scrollProgress: CGFloat = 0
+    @State private var showingDetail = false
+    @State private var showingScreenshotPicker = false
     @State private var shinePhase: CGFloat = -1
 
     private var range: (start: Date, end: Date) { DateUtil.monthRange(month) }
@@ -41,15 +43,31 @@ struct TransactionsView: View {
                 .entrance(1)
                 .plainRow()
 
-            if budgetEnabled {
-                budgetCard
-                    .entrance(2)
-                    .plainRow()
+            Button(action: { showingDetail = true }) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(AppTheme.from(themeColor).color.opacity(0.15))
+                        Image(systemName: "chart.pie")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(AppTheme.from(themeColor).color)
+                    }
+                    .frame(width: 32, height: 32)
+                    Text("本月详情")
+                        .foregroundColor(.primary)
+                    Spacer()
+                    Text(budgetEnabled && budget > 0 ? "预算已用 \(Int(min(expenseTotal / budget, 9.99) * 100))%" : "预算 · 结余 · 转账")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color(.systemGray3))
+                }
+                .cardStyle(padding: 14)
             }
-
-            balanceRow
-                .entrance(3)
-                .plainRow()
+            .buttonStyle(PressableButtonStyle(scale: 0.98))
+            .entrance(2)
+            .plainRow()
 
             HStack {
                 Text("最近交易")
@@ -88,7 +106,7 @@ struct TransactionsView: View {
                 .frame(maxWidth: .infinity)
                 .cardStyle(padding: 24)
                 .entrance(5)
-                .transition(.opacity)
+                .transition(.softFade)
                 .plainRow()
             } else {
                 ForEach(Array(monthRecords.enumerated()), id: \.element.id) { index, record in
@@ -97,7 +115,7 @@ struct TransactionsView: View {
                     }
                     .buttonStyle(PressableButtonStyle(scale: 0.98))
                     .entrance(5 + index)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.softFade)
                     .plainRow()
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
@@ -128,6 +146,10 @@ struct TransactionsView: View {
             TransactionEditView(record: record)
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showingDetail) {
+            monthDetailSheet
+        }
+        .photosPicker(isPresented: $showingScreenshotPicker, selection: $screenshotItem, matching: .images)
         .sheet(isPresented: $showingBudget) {
             BudgetEditView()
                 .environmentObject(store)
@@ -163,21 +185,93 @@ struct TransactionsView: View {
         }
     }
 
+    /// 本月详情二级页：预算、结余、转账/退款/截图等次要操作集中在这里
+    private var monthDetailSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if budgetEnabled {
+                        budgetCard
+                            .entrance(0)
+                    }
+                    balanceRow
+                        .entrance(1)
+                    HStack(spacing: 12) {
+                        capsuleAction(title: "转账", symbol: "arrow.left.arrow.right", color: .primary) {
+                            showingDetail = false
+                            addRequest = AddTransactionRequest(type: .transfer)
+                        }
+                        capsuleAction(title: "退款", symbol: "arrow.uturn.backward", color: .red) {
+                            showingDetail = false
+                            addRequest = AddTransactionRequest(type: .refund)
+                        }
+                    }
+                    .entrance(2)
+                    HStack(spacing: 12) {
+                        capsuleAction(title: "截图记账", symbol: "camera.viewfinder",
+                                      color: AppTheme.from(themeColor).color) {
+                            showingDetail = false
+                            showingScreenshotPicker = true
+                        }
+                        capsuleAction(title: "预算设置", symbol: "gauge.with.dots.needle.33percent",
+                                      color: .orange) {
+                            showingDetail = false
+                            showingBudget = true
+                        }
+                    }
+                    .entrance(3)
+                }
+                .padding(Design.pagePadding)
+                .padding(.bottom, 24)
+            }
+            .pageBackground()
+            .navigationTitle("本月详情")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
+    }
+
     // MARK: 顶部
 
     private var headerRow: some View {
         HStack(spacing: 12) {
             MonthSwitcher(month: $month, titleFont: .title)
             Spacer()
-            PhotosPicker(selection: $screenshotItem, matching: .images) {
-                Image(systemName: "camera.viewfinder")
+            Menu {
+                Button {
+                    showingScreenshotPicker = true
+                } label: {
+                    Label("截图记账", systemImage: "camera.viewfinder")
+                }
+                Button {
+                    addRequest = AddTransactionRequest(type: .transfer)
+                } label: {
+                    Label("转账", systemImage: "arrow.left.arrow.right")
+                }
+                Button {
+                    addRequest = AddTransactionRequest(type: .refund)
+                } label: {
+                    Label("退款", systemImage: "arrow.uturn.backward")
+                }
+                Divider()
+                Button {
+                    showingBudget = true
+                } label: {
+                    Label("预算设置", systemImage: "gauge.with.dots.needle.33percent")
+                }
+                Button {
+                    showingDetail = true
+                } label: {
+                    Label("本月详情", systemImage: "chart.pie")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(AppTheme.from(themeColor).color)
+                    .foregroundColor(.primary)
                     .frame(width: 48, height: 48)
                     .nativeGlass(in: Circle(), interactive: true)
             }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("截图记账")
+            .accessibilityLabel("更多")
             CircleButton(systemName: "plus") {
                 addRequest = AddTransactionRequest(type: .expense)
             }
@@ -197,15 +291,6 @@ struct TransactionsView: View {
             }
             .buttonStyle(PressableButtonStyle(scale: 0.97))
 
-            VStack(spacing: 12) {
-                capsuleAction(title: "转账", symbol: "arrow.left.arrow.right", color: .primary) {
-                    addRequest = AddTransactionRequest(type: .transfer)
-                }
-                capsuleAction(title: "退款", symbol: "arrow.uturn.backward", color: .red) {
-                    addRequest = AddTransactionRequest(type: .refund)
-                }
-            }
-            .frame(width: 104)
         }
     }
 

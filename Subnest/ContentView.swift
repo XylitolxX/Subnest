@@ -58,7 +58,7 @@ struct ContentView: View {
         .tint(AppTheme.from(themeColor).color)
         .safeAreaInset(edge: .bottom) {
             // 自绘 Dock 时给内容留出悬浮栏高度；原生底栏自带安全区，不占位
-            Color.clear.frame(height: usesNativeTabBar ? 0 : 78)
+            Color.clear.frame(height: usesNativeTabBar ? 0 : Design.dockContentInset)
         }
         .overlay(alignment: .bottom) {
             if !usesNativeTabBar {
@@ -129,19 +129,21 @@ struct ContentView: View {
 }
 
 
-/// 页签切换方向感：新页从切换方向一侧轻微滑入 + 淡入。
-/// offset 由 tag 与 selection 的相对位置决定，selection 变化时自动动画到 0。
+/// 页签切换渐进渐出：整页交叉渐隐渐显 + 微缩放 + 模糊消散，
+/// 保留一点方向感（幅度小），selection 变化时柔和过渡。
 struct TabSlideModifier: ViewModifier {
     var tag: Int
     var selection: Int
     @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
 
     func body(content: Content) -> some View {
-        let offset: CGFloat = tag == selection ? 0 : (tag > selection ? 30 : -30)
+        let active = tag == selection
+        let offset: CGFloat = active ? 0 : (tag > selection ? 16 : -16)
         return content
             .offset(x: animationsEnabled ? offset : 0)
-            .opacity(tag == selection ? 1 : 0.6)
-            .scaleEffect(tag == selection ? 1 : 0.995)
-            .animation(animationsEnabled ? Motion.liquid : nil, value: selection)
+            .opacity(active || !animationsEnabled ? 1 : 0)
+            .scaleEffect(active || !animationsEnabled ? 1 : 0.98)
+            .blur(radius: active || !animationsEnabled ? 0 : 5)
+            .animation(animationsEnabled ? Motion.spring : nil, value: selection)
     }
 }

@@ -1,53 +1,28 @@
 import SwiftUI
 import UIKit
 
+// MARK: - 设置（主页面只留用户卡 + 分组入口，细项收进二级页）
+
 struct SettingsView: View {
     @EnvironmentObject private var store: Store
-    @AppStorage("showTransactionsTab") private var showTransactionsTab: Bool = true
-    @AppStorage("budgetEnabled") private var budgetEnabled: Bool = true
-    @AppStorage("appearance") private var appearance: String = "system"
-    @AppStorage("themeColor") private var themeColor: String = "purple"
-    @AppStorage("backgroundStyle") private var backgroundStyle: String = "gray"
-    @AppStorage("cornerStyle") private var cornerStyle: String = "round"
     @AppStorage("nickname") private var nickname: String = ""
     @AppStorage("signature") private var signature: String = ""
-    @AppStorage("appIcon") private var appIcon: String = "default"
-    @AppStorage("glassCards") private var glassCards: Bool = false
+    @AppStorage("themeColor") private var themeColor: String = "purple"
+    @AppStorage("appearance") private var appearance: String = "system"
     @AppStorage("tabBarStyle") private var tabBarStyle: String = "original"
-    @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
-    @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
     @State private var scrollProgress: CGFloat = 0
 
-    private var appIconLabel: String {
-        switch appIcon {
-        case "ElegantNest": return "极简巢"
-        case "SilkS": return "丝带 S"
-        case "MoonWaves": return "月亮涟漪"
-        case "Violet": return "紫色卡片巢"
-        case "Teal": return "青绿钱包"
-        case "Gold": return "黑金"
-        case "Sunset": return "橙粉存钱罐"
-        default: return "晨光玻璃"
-        }
-    }
-
-    private func optionRow(title: String, options: [(String, String)], selection: Binding<String>) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Picker(title, selection: selection) {
-                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                    Text(option.1).tag(option.0)
-                }
-            }
-            .pickerStyle(.menu)
+    private var appearanceLabel: String {
+        switch appearance {
+        case "light": return "浅色"
+        case "dark": return "深色"
+        default: return "跟随系统"
         }
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                // 滚动联动坐标系见下方 coordinateSpace
                 VStack(alignment: .leading, spacing: 22) {
                     Text("设置")
                         .font(.largeTitle)
@@ -60,189 +35,57 @@ struct SettingsView: View {
                     userCard
                         .entrance(1)
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("功能")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .padding(.leading, 4)
-                        VStack(spacing: 0) {
-                            Toggle("显示流水页面", isOn: $showTransactionsTab)
-                                .padding(.vertical, 6)
-                            Divider()
-                            NavigationLink {
-                                LedgerManageView()
-                                    .environmentObject(store)
-                            } label: {
-                                HStack {
-                                    Text("多账本管理")
-                                        .foregroundColor(.primary)
-                                    Spacer()
-                                    Text(store.currentLedger.name)
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color(.systemGray3))
-                                }
-                                .padding(.vertical, 10)
-                            }
-                            Divider()
-                            Toggle("流水预算设置", isOn: $budgetEnabled)
-                                .padding(.vertical, 6)
-                            Divider()
-                            NavigationLink {
-                                BillImportView()
-                                    .environmentObject(store)
-                            } label: {
-                                settingsRow(title: "账单导入", value: "CSV")
-                            }
-                            Divider()
-                            NavigationLink {
-                                DataBackupView()
-                                    .environmentObject(store)
-                            } label: {
-                                settingsRow(title: "数据备份", value: "导出 / 导入")
-                            }
-                            Divider()
-                            NavigationLink {
-                                ShortcutsHelpView()
-                            } label: {
-                                settingsRow(title: "快捷指令", value: "URL 记账")
-                            }
+                    entryGroup(title: "账本与数据", index: 2) {
+                        NavigationLink {
+                            LedgerFlowSettingsView()
+                                .environmentObject(store)
+                        } label: {
+                            SettingsEntryRow(icon: "folder", color: .blue,
+                                             title: "账本与流水", value: store.currentLedger.name)
                         }
-                        .cardStyle(padding: 18)
-                    }
-                    .entrance(2)
-
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("个性化")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .padding(.leading, 4)
-                        VStack(alignment: .leading, spacing: 16) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("主题色")
-                                    .font(.subheadline)
-                                    .foregroundColor(.secondary)
-                                HStack(spacing: 14) {
-                                    ForEach(AppTheme.allCases) { theme in
-                                        Button(action: {
-                                            withMotionAnimation(.easeInOut(duration: 0.35)) {
-                                                themeColor = theme.rawValue
-                                            }
-                                        }) {
-                                            ZStack {
-                                                Circle()
-                                                    .fill(theme.color)
-                                                    .frame(width: 36, height: 36)
-                                                if themeColor == theme.rawValue {
-                                                    Image(systemName: "checkmark")
-                                                        .font(.system(size: 14, weight: .bold))
-                                                        .foregroundColor(.white)
-                                                        .transition(.scale.combined(with: .opacity))
-                                                }
-                                            }
-                                        }
-                                        .buttonStyle(PressableButtonStyle(scale: 0.88))
-                                        .accessibilityLabel(theme.label)
-                                    }
-                                    Spacer()
-                                }
-                            }
-                            Divider()
-                            optionRow(title: "背景风格",
-                                      options: BackgroundStyle.allCases.map { ($0.rawValue, $0.label) },
-                                      selection: $backgroundStyle)
-                            Divider()
-                            optionRow(title: "卡片圆角",
-                                      options: CornerStyle.allCases.map { ($0.rawValue, $0.label) },
-                                      selection: $cornerStyle)
-                            Divider()
-                            Toggle("液态玻璃卡片", isOn: $glassCards)
-                            Divider()
-                            Toggle("动效", isOn: $animationsEnabled)
-                            Divider()
-                            NavigationLink {
-                                DockStylePickerView()
-                            } label: {
-                                HStack {
-                                    Text("底栏样式")
-                                        .foregroundColor(.primary)
-                                    Spacer()
-                                    Text(DockStyle.from(tabBarStyle).label)
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color(.systemGray3))
-                                }
-                            }
-                            Divider()
-                            Toggle("显示底栏文字", isOn: $showTabBarLabels)
-                            Divider()
-                            NavigationLink {
-                                AppIconPickerView()
-                            } label: {
-                                HStack {
-                                    Text("应用图标")
-                                        .foregroundColor(.primary)
-                                    Spacer()
-                                    Text(appIconLabel)
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color(.systemGray3))
-                                }
-                            }
+                        Divider()
+                        NavigationLink {
+                            DataToolsView()
+                                .environmentObject(store)
+                        } label: {
+                            SettingsEntryRow(icon: "tray.and.arrow.down", color: .teal,
+                                             title: "数据与导入", value: "导入 · 备份")
                         }
-                        .cardStyle(padding: 18)
                     }
-                    .entrance(3)
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("外观")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .padding(.leading, 4)
-                        HStack(spacing: 12) {
-                            appearanceCard(value: "light", title: "Light", dark: false)
-                            appearanceCard(value: "dark", title: "Dark", dark: true)
-                            appearanceCard(value: "system", title: "跟随系统", dark: nil)
+                    entryGroup(title: "外观与个性化", index: 3) {
+                        NavigationLink {
+                            PersonalizationView()
+                        } label: {
+                            SettingsEntryRow(icon: "paintpalette", color: .purple,
+                                             title: "主题与外观", value: AppTheme.from(themeColor).label)
                         }
-                        .cardStyle(padding: 14)
+                        Divider()
+                        NavigationLink {
+                            DockIconSettingsView()
+                        } label: {
+                            SettingsEntryRow(icon: "dock.rectangle", color: .indigo,
+                                             title: "底栏与图标", value: DockStyle.from(tabBarStyle).label)
+                        }
+                        Divider()
+                        NavigationLink {
+                            AppearanceModeView()
+                        } label: {
+                            SettingsEntryRow(icon: "circle.lefthalf.filled", color: .orange,
+                                             title: "深浅模式", value: appearanceLabel)
+                        }
                     }
-                    .entrance(4)
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("其他")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .padding(.leading, 4)
-                        VStack(spacing: 0) {
-                            NavigationLink {
-                                AboutView()
-                            } label: {
-                                HStack {
-                                    Text("关于")
-                                        .foregroundColor(.primary)
-                                    Spacer()
-                                    Text("版本 1.0")
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color(.systemGray3))
-                                }
-                                .padding(.vertical, 10)
-                            }
+                    entryGroup(title: "其他", index: 4) {
+                        NavigationLink {
+                            AboutView()
+                        } label: {
+                            SettingsEntryRow(icon: "info.circle", color: .gray,
+                                             title: "关于", value: "版本 1.0")
                         }
-                        .cardStyle(padding: 18)
                     }
-                    .entrance(5)
                 }
-                .padding(16)
+                .padding(Design.pagePadding)
                 .padding(.bottom, 24)
             }
             .coordinateSpace(name: "settingsScroll")
@@ -251,19 +94,19 @@ struct SettingsView: View {
         }
     }
 
-    private func settingsRow(title: String, value: String) -> some View {
-        HStack {
+    private func entryGroup<Content: View>(title: String, index: Int,
+                                           @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .foregroundColor(.primary)
-            Spacer()
-            Text(value)
                 .font(.subheadline)
                 .foregroundColor(.secondary)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(Color(.systemGray3))
+                .padding(.leading, 4)
+            VStack(spacing: 0) {
+                content()
+            }
+            .cardStyle(padding: Design.cardPadding)
         }
-        .padding(.vertical, 10)
+        .entrance(index)
     }
 
     private var userCard: some View {
@@ -291,6 +134,285 @@ struct SettingsView: View {
             .cardStyle()
         }
         .buttonStyle(PressableButtonStyle(scale: 0.98))
+    }
+}
+
+/// 设置入口行：图标 + 名称 + 当前值 + 箭头（二级/三级菜单统一）
+struct SettingsEntryRow: View {
+    var icon: String
+    var color: Color
+    var title: String
+    var value: String = ""
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(color.opacity(0.15))
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(color)
+            }
+            .frame(width: 32, height: 32)
+            Text(title)
+                .foregroundColor(.primary)
+            Spacer()
+            if !value.isEmpty {
+                Text(value)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(.systemGray3))
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+}
+
+/// 二级页统一容器：玻璃返回圆钮 + 大标题 + 内容渐进渐出入场
+struct SettingsSubpage<Content: View>: View {
+    var title: String
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 14) {
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.primary)
+                            .frame(width: 44, height: 44)
+                            .nativeGlass(in: Circle(), interactive: true)
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    .accessibilityLabel("返回")
+                    Text(title)
+                        .font(.title)
+                        .fontWeight(.bold)
+                    Spacer()
+                }
+                .entrance(0)
+                content()
+            }
+            .padding(Design.pagePadding)
+            .padding(.bottom, 24)
+        }
+        .pageBackground()
+        .navigationBarHidden(true)
+    }
+}
+
+// MARK: - 二级页：账本与流水
+
+struct LedgerFlowSettingsView: View {
+    @EnvironmentObject private var store: Store
+    @AppStorage("showTransactionsTab") private var showTransactionsTab: Bool = true
+    @AppStorage("budgetEnabled") private var budgetEnabled: Bool = true
+
+    var body: some View {
+        SettingsSubpage(title: "账本与流水") {
+            VStack(spacing: 0) {
+                NavigationLink {
+                    LedgerManageView()
+                        .environmentObject(store)
+                } label: {
+                    SettingsEntryRow(icon: "folder", color: .blue,
+                                     title: "多账本管理", value: store.currentLedger.name)
+                }
+                Divider()
+                Toggle("显示流水页面", isOn: $showTransactionsTab)
+                    .padding(.vertical, 10)
+                Divider()
+                Toggle("流水预算", isOn: $budgetEnabled)
+                    .padding(.vertical, 10)
+            }
+            .cardStyle(padding: Design.cardPadding)
+            .entrance(1)
+            Text("预算金额在流水页「更多 → 预算设置」里调整。")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .entrance(2)
+        }
+    }
+}
+
+// MARK: - 二级页：数据与导入
+
+struct DataToolsView: View {
+    @EnvironmentObject private var store: Store
+
+    var body: some View {
+        SettingsSubpage(title: "数据与导入") {
+            VStack(spacing: 0) {
+                NavigationLink {
+                    BillImportView()
+                        .environmentObject(store)
+                } label: {
+                    SettingsEntryRow(icon: "tray.and.arrow.down", color: .teal,
+                                     title: "账单导入", value: "CSV")
+                }
+                Divider()
+                NavigationLink {
+                    DataBackupView()
+                        .environmentObject(store)
+                } label: {
+                    SettingsEntryRow(icon: "externaldrive", color: .green,
+                                     title: "数据备份", value: "导出 / 导入")
+                }
+                Divider()
+                NavigationLink {
+                    ShortcutsHelpView()
+                } label: {
+                    SettingsEntryRow(icon: "bolt", color: .orange,
+                                     title: "快捷指令", value: "URL 记账")
+                }
+            }
+            .cardStyle(padding: Design.cardPadding)
+            .entrance(1)
+        }
+    }
+}
+
+// MARK: - 二级页：主题与外观
+
+struct PersonalizationView: View {
+    @AppStorage("themeColor") private var themeColor: String = "purple"
+    @AppStorage("backgroundStyle") private var backgroundStyle: String = "gray"
+    @AppStorage("cornerStyle") private var cornerStyle: String = "round"
+    @AppStorage("glassCards") private var glassCards: Bool = false
+    @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
+
+    var body: some View {
+        SettingsSubpage(title: "主题与外观") {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("主题色")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    HStack(spacing: 14) {
+                        ForEach(AppTheme.allCases) { theme in
+                            Button(action: {
+                                withMotionAnimation(.easeInOut(duration: 0.35)) {
+                                    themeColor = theme.rawValue
+                                }
+                            }) {
+                                ZStack {
+                                    Circle()
+                                        .fill(theme.color)
+                                        .frame(width: 36, height: 36)
+                                    if themeColor == theme.rawValue {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundColor(.white)
+                                            .transition(.softFade)
+                                    }
+                                }
+                            }
+                            .buttonStyle(PressableButtonStyle(scale: 0.88))
+                            .accessibilityLabel(theme.label)
+                        }
+                        Spacer()
+                    }
+                }
+                Divider()
+                optionRow(title: "背景风格",
+                          options: BackgroundStyle.allCases.map { ($0.rawValue, $0.label) },
+                          selection: $backgroundStyle)
+                Divider()
+                optionRow(title: "卡片圆角",
+                          options: CornerStyle.allCases.map { ($0.rawValue, $0.label) },
+                          selection: $cornerStyle)
+                Divider()
+                Toggle("液态玻璃卡片", isOn: $glassCards)
+                Divider()
+                Toggle("动效", isOn: $animationsEnabled)
+            }
+            .cardStyle(padding: Design.cardPadding)
+            .entrance(1)
+        }
+    }
+
+    private func optionRow(title: String, options: [(String, String)], selection: Binding<String>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker(title, selection: selection) {
+                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                    Text(option.1).tag(option.0)
+                }
+            }
+            .pickerStyle(.menu)
+        }
+    }
+}
+
+// MARK: - 二级页：底栏与图标
+
+struct DockIconSettingsView: View {
+    @AppStorage("tabBarStyle") private var tabBarStyle: String = "original"
+    @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
+    @AppStorage("appIcon") private var appIcon: String = "default"
+
+    private var appIconLabel: String {
+        switch appIcon {
+        case "ElegantNest": return "极简巢"
+        case "SilkS": return "丝带 S"
+        case "MoonWaves": return "月亮涟漪"
+        case "Violet": return "紫色卡片巢"
+        case "Teal": return "青绿钱包"
+        case "Gold": return "黑金"
+        case "Sunset": return "橙粉存钱罐"
+        default: return "晨光玻璃"
+        }
+    }
+
+    var body: some View {
+        SettingsSubpage(title: "底栏与图标") {
+            VStack(spacing: 0) {
+                NavigationLink {
+                    DockStylePickerView()
+                } label: {
+                    SettingsEntryRow(icon: "dock.rectangle", color: .indigo,
+                                     title: "底栏样式", value: DockStyle.from(tabBarStyle).label)
+                }
+                Divider()
+                Toggle("显示底栏文字", isOn: $showTabBarLabels)
+                    .padding(.vertical, 10)
+                Divider()
+                NavigationLink {
+                    AppIconPickerView()
+                } label: {
+                    SettingsEntryRow(icon: "app.badge", color: .pink,
+                                     title: "应用图标", value: appIconLabel)
+                }
+            }
+            .cardStyle(padding: Design.cardPadding)
+            .entrance(1)
+        }
+    }
+}
+
+// MARK: - 二级页：深浅模式
+
+struct AppearanceModeView: View {
+    @AppStorage("appearance") private var appearance: String = "system"
+    @AppStorage("themeColor") private var themeColor: String = "purple"
+
+    var body: some View {
+        SettingsSubpage(title: "深浅模式") {
+            HStack(spacing: 12) {
+                appearanceCard(value: "light", title: "Light", dark: false)
+                appearanceCard(value: "dark", title: "Dark", dark: true)
+                appearanceCard(value: "system", title: "跟随系统", dark: nil)
+            }
+            .cardStyle(padding: 14)
+            .entrance(1)
+        }
     }
 
     private func appearanceCard(value: String, title: String, dark: Bool?) -> some View {
@@ -351,289 +473,6 @@ struct SettingsView: View {
         case .some(true): return Color(red: 0.12, green: 0.12, blue: 0.14)
         case .some(false): return .white
         case .none: return Color(.systemGray5)
-        }
-    }
-}
-
-// MARK: - 多账本管理
-
-struct LedgerManageView: View {
-    @EnvironmentObject private var store: Store
-    @AppStorage("themeColor") private var themeColor: String = "purple"
-    @State private var showingAdd = false
-    @State private var renaming: Ledger? = nil
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(store.ledgers) { ledger in
-                    HStack(spacing: 12) {
-                        Image(systemName: ledger.id == store.currentLedgerId ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 22))
-                            .foregroundColor(ledger.id == store.currentLedgerId ? AppTheme.from(themeColor).color : Color(.systemGray3))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(ledger.name)
-                                .fontWeight(ledger.id == store.currentLedgerId ? .semibold : .regular)
-                            Text(ledgerSummary(ledger))
-                                .font(.footnote)
-                                .foregroundColor(.secondary)
-                        }
-                        Spacer()
-                        Button(action: { renaming = ledger }) {
-                            Image(systemName: "pencil")
-                                .foregroundColor(AppTheme.from(themeColor).color)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        store.switchLedger(ledger)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) {
-                            store.deleteLedger(ledger)
-                        } label: {
-                            Label("删除", systemImage: "trash")
-                        }
-                        .disabled(store.ledgers.count <= 1)
-                    }
-                }
-            } footer: {
-                Text("点按账本切换为当前账本；删除账本会同时删除其中的订阅与流水，且至少保留一个账本。")
-            }
-        }
-        .navigationTitle("多账本管理")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: { showingAdd = true }) {
-                    Image(systemName: "plus")
-                }
-            }
-        }
-        .sheet(isPresented: $showingAdd) {
-            LedgerEditView(ledger: nil)
-                .environmentObject(store)
-        }
-        .sheet(item: $renaming) { ledger in
-            LedgerEditView(ledger: ledger)
-                .environmentObject(store)
-        }
-    }
-
-    private func ledgerSummary(_ ledger: Ledger) -> String {
-        let subCount = store.subscriptions.filter { $0.ledgerId == ledger.id }.count
-        let txCount = store.transactions.filter { $0.ledgerId == ledger.id }.count
-        return "\(subCount) 份订阅 · \(txCount) 笔流水"
-    }
-}
-
-struct LedgerEditView: View {
-    @EnvironmentObject private var store: Store
-    @Environment(\.dismiss) private var dismiss
-
-    private let ledger: Ledger?
-    @State private var name: String
-
-    init(ledger: Ledger?) {
-        self.ledger = ledger
-        _name = State(initialValue: ledger?.name ?? "")
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("账本名称，如 日常 / 工作", text: $name)
-                }
-            }
-            .navigationTitle(ledger == nil ? "新建账本" : "重命名账本")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
-                        if let ledger = ledger {
-                            store.renameLedger(ledger, name: name)
-                        } else {
-                            store.addLedger(name: name)
-                        }
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - 关于
-
-struct AboutView: View {
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 16) {
-                    Image("LaunchIcon")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 64, height: 64)
-                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Subnest")
-                            .font(.title3)
-                            .fontWeight(.bold)
-                        Text("版本 1.0")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    Spacer()
-                }
-                .cardStyle()
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("关于这个 App")
-                        .font(.headline)
-                    Text("Subnest 是你的订阅小窝：每份订阅的续费日、金额都记在这里，日常流水也一并收好。所有功能直接可用，没有付费墙。")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                    Text("统计口径：循环订阅按续费计划计入，买断仅在购买日期计入一次；流水按消费日期计入，退款会抵扣当月流水支出。订阅与流水独立统计，不会自动合并或去重。")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                    Text("数据只保存在这台手机本地，不联网、不注册账号。卸载 App 会删除全部数据，请在设置→数据备份里定期导出备份。")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                .cardStyle()
-            }
-            .padding(16)
-        }
-        .pageBackground()
-        .navigationTitle("关于")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-
-// MARK: - 应用图标
-
-struct AppIconOption: Identifiable {
-    var id: String
-    var label: String
-    /// 传给 setAlternateIconName 的名字；nil 表示默认图标
-    var alternateName: String?
-    /// 预览图在 bundle 里的文件名（不带扩展名）；默认图标用渐变模拟
-    var previewName: String?
-}
-
-struct AppIconPickerView: View {
-    @AppStorage("appIcon") private var appIcon: String = "default"
-    @State private var errorMessage: String? = nil
-
-    private let options: [AppIconOption] = [
-        AppIconOption(id: "default", label: "晨光玻璃", alternateName: nil, previewName: nil),
-        AppIconOption(id: "ElegantNest", label: "极简巢", alternateName: "ElegantNest", previewName: "AppIcon-ElegantNest"),
-        AppIconOption(id: "SilkS", label: "丝带 S", alternateName: "SilkS", previewName: "AppIcon-SilkS"),
-        AppIconOption(id: "MoonWaves", label: "月亮涟漪", alternateName: "MoonWaves", previewName: "AppIcon-MoonWaves"),
-        AppIconOption(id: "Violet", label: "紫色卡片巢", alternateName: "Violet", previewName: "AppIcon-Violet"),
-        AppIconOption(id: "Teal", label: "青绿钱包", alternateName: "Teal", previewName: "AppIcon-Teal"),
-        AppIconOption(id: "Gold", label: "黑金", alternateName: "Gold", previewName: "AppIcon-Gold"),
-        AppIconOption(id: "Sunset", label: "橙粉存钱罐", alternateName: "Sunset", previewName: "AppIcon-Sunset")
-    ]
-
-    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("选一个喜欢的图标，点按立即更换桌面图标。")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-
-                LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(options) { option in
-                        Button(action: { select(option) }) {
-                            VStack(spacing: 10) {
-                                preview(for: option)
-                                    .frame(width: 84, height: 84)
-                                    .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 19, style: .continuous)
-                                            .stroke(appIcon == option.id ? Color.accentColor : Color.clear, lineWidth: 3)
-                                    )
-                                HStack(spacing: 4) {
-                                    Text(option.label)
-                                        .font(.subheadline)
-                                        .foregroundColor(.primary)
-                                    if appIcon == option.id {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundColor(.accentColor)
-                                            .transition(.scale.combined(with: .opacity))
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                        }
-                        .buttonStyle(PressableButtonStyle(scale: 0.97))
-                        .cardStyle(padding: 8)
-                    }
-                }
-                .animation(Motion.enabled ? Motion.snappy : nil, value: appIcon)
-
-                if let errorMessage = errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundColor(.red)
-                }
-            }
-            .padding(16)
-            .padding(.bottom, 24)
-        }
-        .pageBackground()
-        .navigationTitle("应用图标")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            // 以系统当前图标为准同步选中状态
-            if let current = UIApplication.shared.alternateIconName {
-                appIcon = current
-            } else {
-                appIcon = "default"
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func preview(for option: AppIconOption) -> some View {
-        if let previewName = option.previewName,
-           let uiImage = UIImage(named: previewName) {
-            Image(uiImage: uiImage)
-                .resizable()
-                .scaledToFill()
-        } else {
-            // 默认图标用开屏同款 LaunchIcon 图片预览
-            Image("LaunchIcon")
-                .resizable()
-                .scaledToFill()
-        }
-    }
-
-    private func select(_ option: AppIconOption) {
-        guard UIApplication.shared.supportsAlternateIcons else {
-            errorMessage = "当前环境不支持更换应用图标。"
-            return
-        }
-        UIApplication.shared.setAlternateIconName(option.alternateName) { error in
-            DispatchQueue.main.async {
-                if let error = error {
-                    errorMessage = "更换失败：\(error.localizedDescription)"
-                } else {
-                    errorMessage = nil
-                    appIcon = option.id
-                }
-            }
         }
     }
 }
