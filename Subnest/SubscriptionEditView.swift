@@ -147,7 +147,7 @@ struct SubscriptionEditView: View {
                             Text("提前 7 天").tag(7)
                         }
                     }
-                    TextField("分类（可选），如 影音娱乐", text: $category)
+                    TextField("分类（可选），如 影音视频", text: $category)
                     Toggle("置顶到订阅页顶部", isOn: $isPinned)
                         .disabled(pinnedFull && !isPinned)
                     TextField("备注（可选）", text: $note)
