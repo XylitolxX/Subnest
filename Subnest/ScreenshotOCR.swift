@@ -30,7 +30,7 @@ enum ScreenshotRecognizer {
         return await withCheckedContinuation { continuation in
             // completion 与 perform 抛错二选一恢复，避免重复 resume
             let resumeOnce = ResumeOnce { lines in
-                resumeOnce.resume(lines)
+                continuation.resume(returning: lines)
             }
             let request = VNRecognizeTextRequest { request, _ in
                 let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
