@@ -10,6 +10,7 @@ struct SubscriptionEditView: View {
     }
 
     private let existing: Subscription?
+    private let onSave: (() -> Void)?
 
     @State private var name: String
     @State private var amountText: String
@@ -21,6 +22,7 @@ struct SubscriptionEditView: View {
     @State private var colorName: String
     @State private var isPinned: Bool
     @State private var reminderDays: Int
+    @State private var category: String
 
     private let symbols = [
         "creditcard.fill", "play.tv.fill", "music.note", "film.fill",
@@ -28,21 +30,26 @@ struct SubscriptionEditView: View {
         "bolt.fill", "cart.fill", "book.fill", "dumbbell.fill",
         "car.fill", "house.fill", "heart.fill", "star.fill",
         "gift.fill", "ticket.fill", "newspaper.fill", "graduationcap.fill",
-        "briefcase.fill", "banknote.fill", "globe", "lock.fill"
+        "briefcase.fill", "banknote.fill", "globe", "lock.fill",
+        "play.rectangle.fill", "headphones", "externaldrive.fill", "sparkles",
+        "bag.fill", "fork.knife", "message.fill", "bubble.left.fill",
+        "wrench.and.screwdriver.fill", "figure.run", "leaf.fill", "crown.fill"
     ]
 
-    init(subscription: Subscription?) {
+    init(subscription: Subscription?, prefill: SubscriptionPrefill? = nil, onSave: (() -> Void)? = nil) {
         self.existing = subscription
-        _name = State(initialValue: subscription?.name ?? "")
+        self.onSave = onSave
+        _name = State(initialValue: subscription?.name ?? prefill?.name ?? "")
         _amountText = State(initialValue: subscription.map { amountString($0.amount) } ?? "")
         _cycle = State(initialValue: subscription?.cycle ?? .monthly)
         _renewalDate = State(initialValue: subscription?.nextRenewalDate ?? DateUtil.addMonths(1, to: Date()))
         _purchaseDate = State(initialValue: subscription?.purchaseDate ?? Date())
         _note = State(initialValue: subscription?.note ?? "")
-        _symbol = State(initialValue: subscription?.symbol ?? "creditcard.fill")
-        _colorName = State(initialValue: subscription?.colorName ?? "theme")
+        _symbol = State(initialValue: subscription?.symbol ?? prefill?.symbol ?? "creditcard.fill")
+        _colorName = State(initialValue: subscription?.colorName ?? prefill?.colorName ?? "theme")
         _isPinned = State(initialValue: subscription?.isPinned ?? false)
         _reminderDays = State(initialValue: subscription?.reminderDays ?? 1)
+        _category = State(initialValue: subscription?.category ?? prefill?.category ?? "")
     }
 
     private var canSave: Bool {
@@ -131,6 +138,7 @@ struct SubscriptionEditView: View {
                             Text("提前 7 天").tag(7)
                         }
                     }
+                    TextField("分类（可选），如 影音娱乐", text: $category)
                     Toggle("置顶到订阅页顶部", isOn: $isPinned)
                         .disabled(pinnedFull && !isPinned)
                     TextField("备注（可选）", text: $note)
@@ -187,7 +195,9 @@ struct SubscriptionEditView: View {
         sub.colorName = colorName
         sub.isPinned = isPinned && !pinnedFull ? true : (existing?.isPinned == true && isPinned)
         sub.reminderDays = reminderDays
+        sub.category = category.trimmingCharacters(in: .whitespaces)
         store.upsertSubscription(sub)
+        onSave?()
         dismiss()
     }
 }

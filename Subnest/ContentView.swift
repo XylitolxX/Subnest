@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var selection: Int = 0
 
     var body: some View {
+        // 原生 TabView 底栏：iOS 26 自动呈现原生液态玻璃悬浮栏
         TabView(selection: $selection) {
             SubscriptionsView()
                 .tabItem {
@@ -13,7 +14,6 @@ struct ContentView: View {
                     Text("订阅")
                 }
                 .tag(0)
-                .toolbar(.hidden, for: .tabBar)
 
             if showTransactionsTab {
                 TransactionsView()
@@ -22,7 +22,6 @@ struct ContentView: View {
                         Text("流水")
                     }
                     .tag(1)
-                    .toolbar(.hidden, for: .tabBar)
             }
 
             BillView()
@@ -31,7 +30,6 @@ struct ContentView: View {
                     Text("账单")
                 }
                 .tag(2)
-                .toolbar(.hidden, for: .tabBar)
 
             SettingsView()
                 .tabItem {
@@ -39,16 +37,8 @@ struct ContentView: View {
                     Text("设置")
                 }
                 .tag(3)
-                .toolbar(.hidden, for: .tabBar)
         }
         .tint(AppTheme.from(themeColor).color)
-        // 给页面内容留出悬浮底栏的高度，避免最后一行被遮挡
-        .safeAreaInset(edge: .bottom) {
-            Color.clear.frame(height: 86)
-        }
-        .overlay(alignment: .bottom) {
-            GlassTabBar(selection: $selection, showTransactions: showTransactionsTab)
-        }
         .onChange(of: showTransactionsTab) { _, newValue in
             if !newValue && selection == 1 {
                 selection = 0

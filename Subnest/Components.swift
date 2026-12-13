@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 格式化
 
@@ -237,10 +238,47 @@ enum Palette {
     static var flowOrange: Color { .orange }
 }
 
-// MARK: - 液态玻璃（自绘：Material + 高光描边 + 阴影）
+// MARK: - 液态玻璃（iOS 26 原生 glassEffect，低版本 Material 回退）
 
-/// 液态玻璃质感背景：.ultraThinMaterial 填充 + 白色渐变高光描边（上亮下淡）+ 柔和阴影。
-/// 云编译 SDK 没有 iOS 26 的 glassEffect，这里用 Material 自绘接近原生液态玻璃的视觉。
+/// 原生液态玻璃：iOS 26 用系统 glassEffect（regular，可选 tint / interactive），
+/// iOS 17–25 回退 Material + 高光描边的自绘玻璃。
+struct NativeGlassModifier<S: Shape>: ViewModifier {
+    var shape: S
+    var interactive: Bool = false
+    var tint: Color? = nil
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            switch (interactive, tint) {
+            case (true, .some(let tintColor)):
+                content.glassEffect(.regular.tint(tintColor).interactive(), in: shape)
+            case (true, .none):
+                content.glassEffect(.regular.interactive(), in: shape)
+            case (false, .some(let tintColor)):
+                content.glassEffect(.regular.tint(tintColor), in: shape)
+            case (false, .none):
+                content.glassEffect(.regular, in: shape)
+            }
+        } else if let tintColor = tint {
+            content
+                .background(
+                    shape
+                        .fill(tintColor)
+                        .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 6)
+                )
+        } else {
+            content.glassBackground(shape)
+        }
+    }
+}
+
+extension View {
+    func nativeGlass<S: Shape>(in shape: S, interactive: Bool = false, tint: Color? = nil) -> some View {
+        modifier(NativeGlassModifier(shape: shape, interactive: interactive, tint: tint))
+    }
+}
+
+/// Material 自绘玻璃背景（iOS 26 以下的回退样式）
 struct GlassBackgroundModifier<S: Shape>: ViewModifier {
     var shape: S
     var shadowOpacity: Double = 0.14
@@ -283,32 +321,21 @@ struct CardStyleModifier: ViewModifier {
     func body(content: Content) -> some View {
         let radius = cornerRadius ?? CornerStyle.from(cornerStyle).radius
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return content
+        let padded = content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                Group {
-                    if glassCards {
-                        shape
-                            .fill(.ultraThinMaterial)
-                            .overlay(
-                                shape.stroke(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.5), Color.white.opacity(0.08)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 1
-                                )
-                            )
-                            .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 4)
-                    } else {
-                        shape
-                            .fill(Palette.cardBackground)
-                            .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 3)
-                    }
-                }
-            )
+        return Group {
+            if glassCards {
+                // iOS 26 原生液态玻璃卡片，低版本 Material 回退
+                padded.nativeGlass(in: shape)
+            } else {
+                padded.background(
+                    shape
+                        .fill(Palette.cardBackground)
+                        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 3)
+                )
+            }
+        }
     }
 }
 
@@ -361,7 +388,7 @@ struct CircleButton: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundColor(AppTheme.from(themeColor).color)
                 .frame(width: 48, height: 48)
-                .glassBackground(Circle(), shadowOpacity: 0.10)
+                .nativeGlass(in: Circle(), interactive: true)
         }
         .buttonStyle(.plain)
     }
@@ -392,18 +419,66 @@ struct ThemeCapsuleButton: View {
     }
 }
 
+/// 用户头像文件（Documents/avatar.jpg）；保存/移除后递增 @AppStorage("avatarVersion") 触发各处刷新
+enum AvatarStore {
+    static var fileURL: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return docs.appendingPathComponent("avatar.jpg")
+    }
+
+    static func load() -> UIImage? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return UIImage(data: data)
+    }
+
+    static func save(_ image: UIImage) {
+        if let data = image.jpegData(compressionQuality: 0.85) {
+            try? data.write(to: fileURL, options: [.atomic])
+        }
+    }
+
+    static func remove() {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    /// 中心裁成方形并缩到最长边 512（先按方向重绘，避免 EXIF 旋转导致裁偏）
+    static func squared(_ image: UIImage, maxSide: CGFloat = 512) -> UIImage {
+        let side = min(image.size.width, image.size.height)
+        let target = min(side, maxSide)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: target, height: target))
+        return renderer.image { _ in
+            let scale = target / side
+            let drawSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let origin = CGPoint(x: (target - drawSize.width) / 2, y: (target - drawSize.height) / 2)
+            image.draw(in: CGRect(origin: origin, size: drawSize))
+        }
+    }
+}
+
 struct AvatarCircle: View {
     @AppStorage("themeColor") private var themeColor: String = "purple"
+    @AppStorage("avatarVersion") private var avatarVersion: Int = 0
     var size: CGFloat = 56
 
     var body: some View {
-        ZStack {
-            Circle().fill(AppTheme.from(themeColor).color.opacity(0.16))
-            Image(systemName: "person.fill")
-                .font(.system(size: size * 0.5))
-                .foregroundColor(AppTheme.from(themeColor).color)
+        Group {
+            if let image = AvatarStore.load() {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Circle().fill(AppTheme.from(themeColor).color.opacity(0.16))
+                    Image(systemName: "person.fill")
+                        .font(.system(size: size * 0.5))
+                        .foregroundColor(AppTheme.from(themeColor).color)
+                }
+            }
         }
         .frame(width: size, height: size)
+        .clipShape(Circle())
+        .id(avatarVersion)
     }
 }
 
@@ -415,24 +490,25 @@ struct EmptyCard: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(Color(.systemGray5))
                 Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .medium))
+                    .font(.system(size: 24, weight: .medium))
                     .foregroundColor(.secondary)
             }
-            .frame(width: 52, height: 52)
+            .frame(width: 60, height: 60)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(title)
-                    .font(.headline)
+                    .font(.title3)
+                    .fontWeight(.bold)
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
             Spacer()
         }
-        .cardStyle()
+        .cardStyle(padding: 20, cornerRadius: 32)
     }
 }
 

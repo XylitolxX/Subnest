@@ -11,8 +11,6 @@ struct SettingsView: View {
     @AppStorage("cornerStyle") private var cornerStyle: String = "round"
     @AppStorage("nickname") private var nickname: String = ""
     @AppStorage("appIcon") private var appIcon: String = "default"
-    @AppStorage("tabBarStyle") private var tabBarStyle: String = "split"
-    @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
     @AppStorage("glassCards") private var glassCards: Bool = false
 
     private var appIconLabel: String {
@@ -125,33 +123,7 @@ struct SettingsView: View {
                                       options: CornerStyle.allCases.map { ($0.rawValue, $0.label) },
                                       selection: $cornerStyle)
                             Divider()
-                            NavigationLink {
-                                TabBarStylePickerView()
-                            } label: {
-                                HStack {
-                                    Text("底栏样式")
-                                        .foregroundColor(.primary)
-                                    Spacer()
-                                    Text(TabBarStyle.from(tabBarStyle).label)
-                                        .font(.subheadline)
-                                        .foregroundColor(.secondary)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color(.systemGray3))
-                                }
-                            }
-                            Divider()
-                            Toggle("显示底栏文字", isOn: $showTabBarLabels)
-                            Divider()
                             Toggle("液态玻璃卡片", isOn: $glassCards)
-                            Divider()
-                            HStack {
-                                Text("昵称")
-                                Spacer()
-                                TextField("问候语里显示的名字", text: $nickname)
-                                    .multilineTextAlignment(.trailing)
-                                    .frame(maxWidth: 180)
-                            }
                             Divider()
                             NavigationLink {
                                 AppIconPickerView()
@@ -220,19 +192,28 @@ struct SettingsView: View {
     }
 
     private var userCard: some View {
-        HStack(spacing: 16) {
-            AvatarCircle(size: 64)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(nickname.trimmingCharacters(in: .whitespaces).isEmpty ? "Subnest" : nickname)
-                    .font(.title3)
-                    .fontWeight(.bold)
-                Text("订阅与流水，一窝收好。")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+        NavigationLink {
+            ProfileView()
+        } label: {
+            HStack(spacing: 16) {
+                AvatarCircle(size: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(nickname.trimmingCharacters(in: .whitespaces).isEmpty ? "Subnest" : nickname)
+                        .font(.title3)
+                        .fontWeight(.bold)
+                        .foregroundColor(.primary)
+                    Text("个人信息 · 头像与昵称")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color(.systemGray3))
             }
-            Spacer()
+            .cardStyle()
         }
-        .cardStyle()
+        .buttonStyle(.plain)
     }
 
     private func appearanceCard(value: String, title: String, dark: Bool?) -> some View {
@@ -416,7 +397,11 @@ struct AboutView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 16) {
-                    AvatarCircle(size: 64)
+                    Image("LaunchIcon")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Subnest")
                             .font(.title3)
@@ -524,7 +509,7 @@ struct AppIconPickerView: View {
                 }
             }
             .padding(16)
-            .padding(.bottom, 100)
+            .padding(.bottom, 24)
         }
         .pageBackground()
         .navigationTitle("应用图标")

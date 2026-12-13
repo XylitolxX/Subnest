@@ -67,6 +67,40 @@ struct Subscription: Identifiable, Codable, Equatable {
     var isPinned: Bool = false
     var ledgerId: UUID
     var reminderDays: Int = 1
+    var category: String = ""
+}
+
+extension Subscription {
+    enum CodingKeys: String, CodingKey {
+        case id, name, amount, cycle, nextRenewalDate, purchaseDate
+        case note, symbol, colorName, isPinned, ledgerId, reminderDays, category
+    }
+
+    /// 兼容 v1 存档：category 是后加字段，缺失时给空字符串而不是解码失败
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        amount = try container.decode(Double.self, forKey: .amount)
+        cycle = try container.decode(Cycle.self, forKey: .cycle)
+        nextRenewalDate = try container.decode(Date.self, forKey: .nextRenewalDate)
+        purchaseDate = try container.decode(Date.self, forKey: .purchaseDate)
+        note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+        symbol = try container.decodeIfPresent(String.self, forKey: .symbol) ?? "creditcard.fill"
+        colorName = try container.decodeIfPresent(String.self, forKey: .colorName) ?? "theme"
+        isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        ledgerId = try container.decode(UUID.self, forKey: .ledgerId)
+        reminderDays = try container.decodeIfPresent(Int.self, forKey: .reminderDays) ?? 1
+        category = try container.decodeIfPresent(String.self, forKey: .category) ?? ""
+    }
+}
+
+/// 服务库点「添加」时预填到订阅编辑表单的内容
+struct SubscriptionPrefill {
+    var name: String
+    var category: String
+    var symbol: String
+    var colorName: String
 }
 
 struct TransactionRecord: Identifiable, Codable, Equatable {
