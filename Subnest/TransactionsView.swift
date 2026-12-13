@@ -20,6 +20,8 @@ struct TransactionsView: View {
     @State private var ocrPrefill: TransactionPrefill? = nil
     @State private var isRecognizing = false
     @State private var ocrFailed = false
+    @State private var scrollProgress: CGFloat = 0
+    @State private var shinePhase: CGFloat = -1
 
     private var range: (start: Date, end: Date) { DateUtil.monthRange(month) }
     private var monthRecords: [TransactionRecord] { store.transactionsInMonth(month) }
@@ -30,6 +32,8 @@ struct TransactionsView: View {
     var body: some View {
         List {
             headerRow
+                .headerShrink(progress: scrollProgress)
+                .trackScroll(coordinateSpaceName: "txScroll", progress: $scrollProgress)
                 .entrance(0)
                 .plainRow()
 
@@ -70,6 +74,7 @@ struct TransactionsView: View {
                             .foregroundColor(.secondary)
                     }
                     .frame(width: 84, height: 84)
+                    .breathing()
                     Text("这个月还没有流水")
                         .font(.headline)
                     Text("点下面按钮，记下这个月的第一笔。")
@@ -100,12 +105,19 @@ struct TransactionsView: View {
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
+                        Button {
+                            editing = record
+                        } label: {
+                            Label("编辑", systemImage: "pencil")
+                        }
+                        .tint(AppTheme.from(themeColor).color)
                     }
                 }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .coordinateSpace(name: "txScroll")
         .animation(Motion.enabled ? Motion.spring : nil, value: month)
         .pageBackground()
         .sheet(item: $addRequest) { request in
@@ -334,9 +346,26 @@ struct TransactionsView: View {
                 Capsule()
                     .fill(overBudget ? Color.red : AppTheme.from(themeColor).color)
                     .frame(width: geo.size.width * CGFloat(fraction))
+                    .overlay(
+                        // 低频流动光泽：一道柔光缓慢扫过进度条
+                        LinearGradient(
+                            colors: [Color.white.opacity(0), Color.white.opacity(0.35), Color.white.opacity(0)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                        .frame(width: geo.size.width * 0.35)
+                        .offset(x: shinePhase * geo.size.width)
+                        .opacity(Motion.enabled && fraction > 0.05 ? 1 : 0)
+                    )
+                    .clipShape(Capsule())
             }
         }
         .frame(height: 8)
+        .onAppear {
+            guard Motion.enabled, shinePhase == -1 else { return }
+            withAnimation(.linear(duration: 2.8).repeatForever(autoreverses: false)) {
+                shinePhase = 1.4
+            }
+        }
         .animation(Motion.enabled ? Motion.spring : nil, value: fraction)
         .animation(Motion.enabled ? .easeInOut(duration: 0.3) : nil, value: overBudget)
     }

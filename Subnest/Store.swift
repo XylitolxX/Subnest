@@ -123,7 +123,24 @@ final class Store: ObservableObject {
     var pinnedSubscriptions: [Subscription] {
         currentSubscriptions
             .filter { $0.isPinned }
-            .sorted { $0.upcomingRenewal() < $1.upcomingRenewal() }
+            .sorted {
+                if $0.pinnedOrder != $1.pinnedOrder {
+                    return $0.pinnedOrder < $1.pinnedOrder
+                }
+                return $0.upcomingRenewal() < $1.upcomingRenewal()
+            }
+    }
+
+    /// 置顶卡片长按拖动排序：按新顺序写入 pinnedOrder
+    func reorderPinned(ids: [UUID]) {
+        withMotionAnimation(Motion.liquid) {
+            for (index, id) in ids.enumerated() {
+                if let i = subscriptions.firstIndex(where: { $0.id == id }) {
+                    subscriptions[i].pinnedOrder = index
+                }
+            }
+        }
+        save()
     }
 
     // MARK: 订阅增删改
@@ -141,6 +158,7 @@ final class Store: ObservableObject {
     }
 
     func deleteSubscription(_ subscription: Subscription) {
+        Haptics.medium()
         NotificationManager.cancel(for: subscription)
         withMotionAnimation {
             subscriptions.removeAll { $0.id == subscription.id }
@@ -155,6 +173,10 @@ final class Store: ObservableObject {
         }
         withMotionAnimation(Motion.snappy) {
             subscriptions[index].isPinned = pinned
+            if pinned {
+                subscriptions[index].pinnedOrder =
+                    (currentSubscriptions.filter { $0.isPinned }.map { $0.pinnedOrder }.max() ?? -1) + 1
+            }
         }
     }
 
@@ -171,6 +193,7 @@ final class Store: ObservableObject {
     }
 
     func deleteTransaction(_ record: TransactionRecord) {
+        Haptics.medium()
         withMotionAnimation {
             transactions.removeAll { $0.id == record.id }
         }

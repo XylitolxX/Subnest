@@ -16,6 +16,7 @@ struct SettingsView: View {
     @AppStorage("tabBarStyle") private var tabBarStyle: String = "original"
     @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
     @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
+    @State private var scrollProgress: CGFloat = 0
 
     private var appIconLabel: String {
         switch appIcon {
@@ -46,11 +47,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                // 滚动联动坐标系见下方 coordinateSpace
                 VStack(alignment: .leading, spacing: 22) {
                     Text("设置")
                         .font(.largeTitle)
                         .fontWeight(.bold)
                         .padding(.top, 8)
+                        .headerShrink(progress: scrollProgress)
+                        .trackScroll(coordinateSpaceName: "settingsScroll", progress: $scrollProgress)
                         .entrance(0)
 
                     userCard
@@ -241,6 +245,7 @@ struct SettingsView: View {
                 .padding(16)
                 .padding(.bottom, 24)
             }
+            .coordinateSpace(name: "settingsScroll")
             .pageBackground()
             .navigationBarHidden(true)
         }

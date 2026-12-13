@@ -43,15 +43,19 @@ struct GlassDock: View {
     var tabs: [DockTab]
     var style: DockStyle
     var showLabels: Bool
+    /// 向下滚动时自动收窄：只显图标、高度略缩，停滚/上滚恢复（MotionScroll 驱动）
+    var compact: Bool = false
 
     @Namespace private var highlightNamespace
     /// 每个页签的弹跳计数：只有被点的图标计数变化，symbolEffect 只弹它一个
     @State private var bounceCounts: [Int: Int] = [:]
 
-    // 五种样式统一尺寸：与原生底栏约 64pt 内容高对齐，切换不跳动
-    private let dockHeight: CGFloat = 64
-    private let iconSize: CGFloat = 22
+    // 五种样式统一尺寸：与原生底栏约 64pt 内容高对齐，切换不跳动；
+    // 收窄态统一 52pt、只显图标
+    private var dockHeight: CGFloat { compact ? 52 : 64 }
+    private var iconSize: CGFloat { compact ? 20 : 22 }
     private let labelSize: CGFloat = 11
+    private var labelsVisible: Bool { showLabels && !compact }
 
     var body: some View {
         Group {
@@ -72,7 +76,8 @@ struct GlassDock: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
         .animation(Motion.enabled ? Motion.spring : nil, value: style)
-        .animation(Motion.enabled ? Motion.snappy : nil, value: showLabels)
+        .animation(Motion.enabled ? Motion.liquid : nil, value: showLabels)
+        .animation(Motion.enabled ? Motion.liquid : nil, value: compact)
     }
 
     // MARK: 五种样式
@@ -100,7 +105,8 @@ struct GlassDock: View {
                 Button(action: { select(settingsTab.tag) }) {
                     Image(systemName: settingsTab.symbol)
                         .font(.system(size: iconSize, weight: .semibold))
-                        .symbolEffect(.bounce, value: bounceCounts[settingsTab.tag] ?? 0)
+                        .symbolEffect(.bounce.up, value: bounceCounts[settingsTab.tag] ?? 0)
+                        .scaleEffect(selection == settingsTab.tag ? 1.12 : 1)
                         .foregroundColor(selection == settingsTab.tag ? .primary : .secondary)
                         .frame(width: dockHeight, height: dockHeight)
                         .nativeGlass(in: Circle(), interactive: true,
@@ -121,7 +127,7 @@ struct GlassDock: View {
                 .fill(Color.primary.opacity(0.14))
                 .frame(height: 3)
                 .padding(.horizontal, 34)
-                .offset(y: showLabels ? 21 : 13)
+                .offset(y: labelsVisible ? 21 : 13)
             HStack(spacing: 2) {
                 ForEach(tabs) { tab in
                     trackItem(tab: tab)
@@ -140,8 +146,9 @@ struct GlassDock: View {
             VStack(spacing: 3) {
                 Image(systemName: tab.symbol)
                     .font(.system(size: iconSize, weight: .semibold))
-                    .symbolEffect(.bounce, value: bounceCounts[tab.tag] ?? 0)
-                if showLabels {
+                    .symbolEffect(.bounce.up, value: bounceCounts[tab.tag] ?? 0)
+                    .scaleEffect(selected ? 1.14 : 1)
+                if labelsVisible {
                     Text(tab.title)
                         .font(.system(size: labelSize, weight: selected ? .semibold : .regular))
                 }
@@ -204,14 +211,15 @@ struct GlassDock: View {
 
     private func dockItem(tab: DockTab, labelMode: LabelMode, highlight: Bool, expand: Bool) -> some View {
         let selected = selection == tab.tag
-        let labelVisible = showLabels && (labelMode == .always || selected)
+        let labelVisible = labelsVisible && (labelMode == .always || selected)
         return Button(action: { select(tab.tag) }) {
             HStack(spacing: 6) {
                 VStack(spacing: 3) {
                     Image(systemName: tab.symbol)
                         .font(.system(size: iconSize, weight: .semibold))
-                        .symbolEffect(.bounce, value: bounceCounts[tab.tag] ?? 0)
-                    if labelMode == .always && showLabels {
+                        .symbolEffect(.bounce.up, value: bounceCounts[tab.tag] ?? 0)
+                    .scaleEffect(selected ? 1.14 : 1)
+                    if labelMode == .always && labelsVisible {
                         Text(tab.title)
                             .font(.system(size: labelSize, weight: selected ? .semibold : .regular))
                     }
@@ -242,7 +250,7 @@ struct GlassDock: View {
         if Motion.enabled {
             bounceCounts[tag, default: 0] += 1
         }
-        withMotionAnimation(Motion.snappy) {
+        withMotionAnimation(Motion.liquid) {
             selection = tag
         }
     }

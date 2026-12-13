@@ -178,7 +178,7 @@ struct SubscriptionEditView: View {
                     Button("取消") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { save() }
+                    Button("保存") { Haptics.success(); save() }
                         .disabled(!canSave)
                 }
             }

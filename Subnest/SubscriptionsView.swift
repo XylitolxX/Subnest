@@ -7,6 +7,10 @@ struct SubscriptionsView: View {
     @State private var editing: Subscription? = nil
     @State private var showingCardPicker = false
     @State private var sortAscending = true
+    @State private var scrollProgress: CGFloat = 0
+    /// 置顶长按拖排状态
+    @State private var draggingPinnedId: UUID? = nil
+    @State private var dragOffsetY: CGFloat = 0
     @AppStorage("nickname") private var nickname: String = ""
     @AppStorage("signature") private var signature: String = ""
     @AppStorage("themeColor") private var themeColor: String = "purple"
@@ -23,6 +27,8 @@ struct SubscriptionsView: View {
     var body: some View {
         List {
             headerRow
+                .headerShrink(progress: scrollProgress)
+                .trackScroll(coordinateSpaceName: "subsScroll", progress: $scrollProgress)
                 .entrance(0)
                 .plainRow()
 
@@ -61,12 +67,19 @@ struct SubscriptionsView: View {
                         } label: {
                             Label("删除", systemImage: "trash")
                         }
+                        Button {
+                            editing = sub
+                        } label: {
+                            Label("编辑", systemImage: "pencil")
+                        }
+                        .tint(AppTheme.from(themeColor).color)
                     }
                 }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .coordinateSpace(name: "subsScroll")
         .pageBackground()
         .sheet(isPresented: $showingLibrary) {
             ServiceLibraryView()
@@ -220,6 +233,12 @@ struct SubscriptionsView: View {
                         pinnedRow(sub)
                     }
                     .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .scaleEffect(draggingPinnedId == sub.id ? 1.03 : 1)
+                    .shadow(color: Color.black.opacity(draggingPinnedId == sub.id ? 0.18 : 0),
+                            radius: 14, x: 0, y: 8)
+                    .offset(y: draggingPinnedId == sub.id ? dragOffsetY : 0)
+                    .zIndex(draggingPinnedId == sub.id ? 1 : 0)
+                    .simultaneousGesture(pinnedDragGesture(sub))
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
@@ -229,6 +248,53 @@ struct SubscriptionsView: View {
                     .padding(.top, 4)
             }
         }
+    }
+
+    /// 置顶卡片长按拖动排序：长按浮起（缩放+阴影），拖过相邻行高一半即换位，松手弹性落位
+    private func pinnedDragGesture(_ sub: Subscription) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { value in
+                guard Motion.enabled else { return }
+                switch value {
+                case .first(true):
+                    if draggingPinnedId != sub.id {
+                        draggingPinnedId = sub.id
+                        dragOffsetY = 0
+                        Haptics.medium()
+                    }
+                case .second(true, let drag):
+                    guard draggingPinnedId == sub.id, let drag = drag else { return }
+                    dragOffsetY = drag.translation.height
+                    // 拖过约一行高（76pt）就与相邻置顶换位，并重置基准偏移
+                    let rowHeight: CGFloat = 76
+                    if dragOffsetY > rowHeight * 0.6 {
+                        movePinned(sub, by: 1)
+                        dragOffsetY -= rowHeight
+                    } else if dragOffsetY < -rowHeight * 0.6 {
+                        movePinned(sub, by: -1)
+                        dragOffsetY += rowHeight
+                    }
+                default:
+                    break
+                }
+            }
+            .onEnded { _ in
+                withMotionAnimation(Motion.liquid) {
+                    draggingPinnedId = nil
+                    dragOffsetY = 0
+                }
+            }
+    }
+
+    private func movePinned(_ sub: Subscription, by delta: Int) {
+        var ids = store.pinnedSubscriptions.map { $0.id }
+        guard let from = ids.firstIndex(of: sub.id) else { return }
+        let to = from + delta
+        guard ids.indices.contains(to) else { return }
+        ids.swapAt(from, to)
+        Haptics.selection()
+        store.reorderPinned(ids: ids)
     }
 
     private var chooseCardsButton: some View {
@@ -333,6 +399,7 @@ struct ChooseCardsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var searchText: String = ""
     @State private var showingLibrary = false
+    @State private var bounceId: UUID? = nil
 
     private var filteredSubscriptions: [Subscription] {
         let keyword = searchText.trimmingCharacters(in: .whitespaces)
@@ -350,8 +417,11 @@ struct ChooseCardsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                        .entrance(0)
                     searchField
+                        .entrance(1)
                     subtitleRow
+                        .entrance(2)
                     if store.currentSubscriptions.isEmpty {
                         emptyCard
                     } else {
@@ -494,6 +564,8 @@ struct ChooseCardsView: View {
             .disabled(full)
         }
         .padding(.vertical, 12)
+        .scaleEffect(bounceId == sub.id ? 1.02 : 1)
+        .animation(Motion.enabled ? Motion.press : nil, value: bounceId)
         .opacity(full ? 0.4 : 1)
         .animation(Motion.enabled ? Motion.snappy : nil, value: full)
         .transition(.opacity)
@@ -537,6 +609,11 @@ struct ChooseCardsView: View {
     }
 
     private func toggle(_ sub: Subscription) {
+        Haptics.selection()
+        bounceId = sub.id
         store.setPinned(sub, pinned: !sub.isPinned)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            if bounceId == sub.id { bounceId = nil }
+        }
     }
 }

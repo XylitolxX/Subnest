@@ -8,6 +8,7 @@ struct ContentView: View {
     @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
     @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
     @State private var selection: Int = 0
+    @ObservedObject private var motionScroll = MotionScroll.shared
     /// URL Scheme（subnest://add-transaction?...）带来的预填记账请求
     @State private var urlPrefill: TransactionPrefill? = nil
 
@@ -29,23 +30,27 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $selection) {
             SubscriptionsView()
+                .modifier(TabSlideModifier(tag: 0, selection: selection))
                 .tabItem { Label("订阅", systemImage: "rectangle.stack.fill") }
                 .toolbar(usesNativeTabBar ? .visible : .hidden, for: .tabBar)
                 .tag(0)
 
             if showTransactionsTab {
                 TransactionsView()
+                .modifier(TabSlideModifier(tag: 1, selection: selection))
                     .tabItem { Label("流水", systemImage: "list.bullet.rectangle.fill") }
                     .toolbar(usesNativeTabBar ? .visible : .hidden, for: .tabBar)
                     .tag(1)
             }
 
             BillView()
+                .modifier(TabSlideModifier(tag: 2, selection: selection))
                 .tabItem { Label("账单", systemImage: "doc.text.fill") }
                 .toolbar(usesNativeTabBar ? .visible : .hidden, for: .tabBar)
                 .tag(2)
 
             SettingsView()
+                .modifier(TabSlideModifier(tag: 3, selection: selection))
                 .tabItem { Label("设置", systemImage: "gearshape.fill") }
                 .toolbar(usesNativeTabBar ? .visible : .hidden, for: .tabBar)
                 .tag(3)
@@ -60,13 +65,17 @@ struct ContentView: View {
                 GlassDock(selection: $selection,
                           tabs: dockTabs,
                           style: dockStyle,
-                          showLabels: showTabBarLabels)
+                          showLabels: showTabBarLabels,
+                          compact: motionScroll.dockCompact)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         // 切换 Dock 样式时容器形变/滑入滑出；主题色切换时全界面颜色平滑过渡
         .animation(animationsEnabled ? Motion.spring : nil, value: tabBarStyle)
         .animation(animationsEnabled ? .easeInOut(duration: 0.35) : nil, value: themeColor)
+        .onChange(of: selection) { _, _ in
+            Haptics.light()
+        }
         .onChange(of: showTransactionsTab) { _, newValue in
             if !newValue && selection == 1 {
                 selection = 0
@@ -116,5 +125,23 @@ struct ContentView: View {
             selection = 1
         }
         urlPrefill = prefill
+    }
+}
+
+
+/// 页签切换方向感：新页从切换方向一侧轻微滑入 + 淡入。
+/// offset 由 tag 与 selection 的相对位置决定，selection 变化时自动动画到 0。
+struct TabSlideModifier: ViewModifier {
+    var tag: Int
+    var selection: Int
+    @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
+
+    func body(content: Content) -> some View {
+        let offset: CGFloat = tag == selection ? 0 : (tag > selection ? 30 : -30)
+        return content
+            .offset(x: animationsEnabled ? offset : 0)
+            .opacity(tag == selection ? 1 : 0.6)
+            .scaleEffect(tag == selection ? 1 : 0.995)
+            .animation(animationsEnabled ? Motion.liquid : nil, value: selection)
     }
 }

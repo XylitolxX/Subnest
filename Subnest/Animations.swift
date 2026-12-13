@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import Combine
 
 // MARK: - 动效工具（v5）
 //
@@ -22,9 +24,163 @@ enum Motion {
         .spring(response: 0.38, dampingFraction: 0.82)
     }
 
-    /// 按压反馈 spring
+    /// 按压反馈 spring（低阻尼，松开带一点回弹）
     static var press: Animation {
-        .spring(response: 0.3, dampingFraction: 0.7)
+        .spring(response: 0.3, dampingFraction: 0.55)
+    }
+
+    /// 液态滑动 spring：Dock 高亮、分类胶囊等，低阻尼带轻微过冲
+    static var liquid: Animation {
+        .spring(response: 0.45, dampingFraction: 0.72)
+    }
+}
+
+// MARK: - 触感反馈
+
+/// 关键操作触感：切页签轻触、勾选、删除、保存成功。
+/// 跟随动效开关，关动效时一并关闭。
+enum Haptics {
+    static func light() {
+        guard Motion.enabled else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    static func medium() {
+        guard Motion.enabled else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    static func selection() {
+        guard Motion.enabled else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    static func success() {
+        guard Motion.enabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+}
+
+// MARK: - 滚动联动
+
+/// 全局滚动状态：各页上报滚动偏移，驱动自绘 Dock 自动收窄/恢复。
+/// 只在 compact 状态翻转时发布，滚动过程本身不触发重绘（节流）。
+final class MotionScroll: ObservableObject {
+    static let shared = MotionScroll()
+
+    /// Dock 是否收窄（向下滚动中为 true，停滚/上滚/回顶部恢复）
+    @Published private(set) var dockCompact: Bool = false
+
+    private var lastOffset: CGFloat = 0
+    private var accumulated: CGFloat = 0
+    private var idleWorkItem: DispatchWorkItem? = nil
+
+    /// offset 为已滚动距离（顶部为 0，向下滚变大）
+    func report(offset: CGFloat) {
+        guard Motion.enabled else {
+            if dockCompact { dockCompact = false }
+            return
+        }
+        let delta = offset - lastOffset
+        lastOffset = offset
+        // 方向变化时重置累计，避免来回抖动误触发
+        if (delta > 0) != (accumulated > 0) {
+            accumulated = 0
+        }
+        accumulated += delta
+
+        if offset < 30 {
+            setCompact(false)
+        } else if accumulated > 36 {
+            setCompact(true)
+            accumulated = 0
+        } else if accumulated < -24 {
+            setCompact(false)
+            accumulated = 0
+        }
+
+        // 停滚约 0.9 秒后自动恢复完整 Dock
+        idleWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.setCompact(false)
+        }
+        idleWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: work)
+    }
+
+    private func setCompact(_ value: Bool) {
+        guard dockCompact != value else { return }
+        withAnimation(Motion.liquid) {
+            dockCompact = value
+        }
+    }
+}
+
+/// 滚动偏移 PreferenceKey：页面头部视图用 GeometryReader 上报自身 minY
+struct ScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+extension View {
+    /// 在滚动容器内的头部视图上调用：上报滚动偏移并返回 0...1 收缩进度绑定。
+    /// coordinateSpaceName 需与滚动容器 .coordinateSpace(name:) 一致。
+    func trackScroll(coordinateSpaceName: String,
+                     progress: Binding<CGFloat>) -> some View {
+        self
+            .background(
+                GeometryReader { geo in
+                    Color.clear.preference(
+                        key: ScrollOffsetKey.self,
+                        value: geo.frame(in: .named(coordinateSpaceName)).minY
+                    )
+                }
+            )
+            .onPreferenceChange(ScrollOffsetKey.self) { minY in
+                let offset = max(0, -minY)
+                let newProgress = min(max(offset / 110, 0), 1)
+                if abs(newProgress - progress.wrappedValue) > 0.01 {
+                    progress.wrappedValue = newProgress
+                }
+                MotionScroll.shared.report(offset: offset)
+            }
+    }
+
+    /// 大标题随滚动收缩：缩放 + 淡出 + 轻微上移，progress 0...1
+    func headerShrink(progress: CGFloat) -> some View {
+        let p = Motion.enabled ? progress : 0
+        return self
+            .scaleEffect(1 - 0.07 * p, anchor: .leading)
+            .opacity(1 - 0.30 * p)
+            .offset(y: -4 * p)
+    }
+}
+
+// MARK: - 空状态呼吸
+
+/// 空状态图标轻微浮动呼吸：幅度小、周期慢；动效关闭时静止
+struct BreathingModifier: ViewModifier {
+    @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
+    @State private var floating = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: floating ? -4 : 4)
+            .scaleEffect(floating ? 1.03 : 1)
+            .onAppear {
+                guard animationsEnabled, !floating else { return }
+                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                    floating = true
+                }
+            }
+    }
+}
+
+extension View {
+    func breathing() -> some View {
+        modifier(BreathingModifier())
     }
 }
 
@@ -47,7 +203,11 @@ struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .shadow(color: Color.black.opacity(configuration.isPressed ? 0.04 : 0.10),
+                    radius: configuration.isPressed ? 3 : 9,
+                    x: 0, y: configuration.isPressed ? 1 : 4)
+            .offset(y: configuration.isPressed ? 1 : 0)
             .animation(Motion.enabled ? Motion.press : nil, value: configuration.isPressed)
     }
 }

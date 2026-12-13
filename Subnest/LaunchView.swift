@@ -15,6 +15,7 @@ struct LaunchView: View {
     @State private var haloScale: CGFloat = 0.7
     @State private var haloOpacity: Double = 0.5
     @State private var screenOpacity: Double = 1
+    @State private var haloBreath: CGFloat = 1
 
     /// 当前所选图标的图片；备用图标读 bundle 里的散文件，读不到回退默认 LaunchIcon
     private var alternateIconImage: UIImage? {
@@ -67,7 +68,7 @@ struct LaunchView: View {
                         )
                     )
                     .frame(width: 220, height: 220)
-                    .scaleEffect(haloScale)
+                    .scaleEffect(haloScale * haloBreath)
                     .opacity(haloOpacity)
 
                 iconImage
@@ -103,6 +104,10 @@ struct LaunchView: View {
         withAnimation(.spring(response: 0.5, dampingFraction: 0.62)) {
             iconScale = 1.0
             iconOpacity = 1
+        }
+        // 光晕呼吸：停留期间轻微涨缩
+        withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) {
+            haloBreath = 1.08
         }
         // 光晕扩散淡出
         withAnimation(.easeOut(duration: 0.8)) {

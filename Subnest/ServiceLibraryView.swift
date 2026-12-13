@@ -394,7 +394,8 @@ struct ServiceLibraryView: View {
     private func categoryChip(_ category: ServiceCategory) -> some View {
         let selected = selectedCategory == category.name
         return Button(action: {
-            withMotionAnimation(Motion.snappy) { selectedCategory = category.name }
+            Haptics.selection()
+            withMotionAnimation(Motion.liquid) { selectedCategory = category.name }
         }) {
             HStack(spacing: 7) {
                 ZStack {
@@ -443,6 +444,7 @@ struct ServiceLibraryView: View {
             } else {
                 ForEach(Array(filteredPresets.enumerated()), id: \.element.id) { index, preset in
                     serviceRow(preset)
+                        .entrance(min(index, 8))
                     if index < filteredPresets.count - 1 {
                         Divider()
                             .padding(.leading, 68)
@@ -483,8 +485,8 @@ struct ServiceLibraryView: View {
             .buttonStyle(PressableButtonStyle(scale: 0.98))
         }
         .cardStyle(padding: 18)
-        .animation(Motion.enabled ? Motion.snappy : nil, value: searchText)
-        .animation(Motion.enabled ? Motion.snappy : nil, value: selectedCategory)
+        .animation(Motion.enabled ? Motion.liquid : nil, value: searchText)
+        .animation(Motion.enabled ? Motion.liquid : nil, value: selectedCategory)
     }
 
     private func serviceRow(_ preset: ServicePreset) -> some View {

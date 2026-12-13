@@ -28,6 +28,8 @@ struct SeriesPoint: Identifiable {
     var label: String
     var series: String
     var value: Double
+    /// 柱子序号（逐根生长延迟用）
+    var index: Int = 0
 }
 
 struct BillView: View {
@@ -47,6 +49,7 @@ struct BillView: View {
     @State private var chartProgress: Double = 0
     /// 支出分布条生长进度
     @State private var distributionProgress: Double = 0
+    @State private var scrollProgress: CGFloat = 0
 
     private var range: (start: Date, end: Date) { DateUtil.monthRange(month) }
     private var subscriptionTotal: Double { store.subscriptionExpense(from: range.start, to: range.end) }
@@ -69,6 +72,8 @@ struct BillView: View {
         ScrollView {
             VStack(spacing: 16) {
                 header
+                    .headerShrink(progress: scrollProgress)
+                    .trackScroll(coordinateSpaceName: "billScroll", progress: $scrollProgress)
                     .entrance(0)
                 gradientCard
                     .entrance(1)
@@ -88,6 +93,10 @@ struct BillView: View {
             .padding(16)
             .padding(.bottom, 24)
         }
+        .coordinateSpace(name: "billScroll")
+        .onChange(of: segment) { _, _ in Haptics.selection() }
+        .onChange(of: period) { _, _ in Haptics.selection() }
+        .onChange(of: distributionSegment) { _, _ in Haptics.selection() }
         .pageBackground()
         .sheet(isPresented: $showingDaily) {
             DailyBillView(month: month)
@@ -318,11 +327,16 @@ struct BillView: View {
 
     private var seriesPoints: [SeriesPoint] {
         var points: [SeriesPoint] = []
-        for point in chartPoints {
-            points.append(SeriesPoint(label: point.label, series: "订阅", value: point.subscription))
-            points.append(SeriesPoint(label: point.label, series: "流水", value: point.flow))
+        for (index, point) in chartPoints.enumerated() {
+            points.append(SeriesPoint(label: point.label, series: "订阅", value: point.subscription, index: index))
+            points.append(SeriesPoint(label: point.label, series: "流水", value: point.flow, index: index))
         }
         return points
+    }
+
+    /// 逐根生长：每根柱子按序号错开进度，整体仍由 chartProgress 驱动
+    private func barProgress(index: Int) -> Double {
+        min(max(chartProgress * 1.7 - Double(index) * 0.09, 0), 1)
     }
 
     private var averageTotal: Double {
@@ -403,7 +417,7 @@ struct BillView: View {
                 ForEach(seriesPoints) { point in
                     BarMark(
                         x: .value("时间", point.label),
-                        y: .value("金额", point.value * chartProgress)
+                        y: .value("金额", point.value * barProgress(index: point.index))
                     )
                     .foregroundStyle(by: .value("类型", point.series))
                     .cornerRadius(4)
@@ -509,6 +523,7 @@ struct BillView: View {
                             .foregroundColor(.secondary)
                     }
                     .frame(width: 80, height: 80)
+                    .breathing()
                     Text("这个月还没花钱")
                         .font(.headline)
                     Text("有了订阅或流水，这里会画出钱花在哪儿。")
@@ -519,7 +534,7 @@ struct BillView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
             } else {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                ForEach(Array(items.enumerated()), id: \.offset) { itemIndex, item in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text(item.name)
@@ -536,7 +551,7 @@ struct BillView: View {
                                 Capsule()
                                     .fill(theme.color)
                                     .frame(width: maxValue > 0
-                                           ? geo.size.width * CGFloat(item.amount / maxValue * distributionProgress)
+                                           ? geo.size.width * CGFloat(item.amount / maxValue * min(max(distributionProgress * 1.6 - Double(itemIndex) * 0.08, 0), 1))
                                            : 0)
                             }
                         }

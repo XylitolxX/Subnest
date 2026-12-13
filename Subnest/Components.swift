@@ -621,6 +621,7 @@ struct EmptyCard: View {
                     .foregroundColor(.secondary)
             }
             .frame(width: 60, height: 60)
+            .breathing()
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
