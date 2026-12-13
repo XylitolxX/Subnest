@@ -12,6 +12,8 @@ struct SettingsView: View {
     @AppStorage("nickname") private var nickname: String = ""
     @AppStorage("appIcon") private var appIcon: String = "default"
     @AppStorage("glassCards") private var glassCards: Bool = false
+    @AppStorage("tabBarStyle") private var tabBarStyle: String = "original"
+    @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
 
     private var appIconLabel: String {
         switch appIcon {
@@ -124,6 +126,24 @@ struct SettingsView: View {
                                       selection: $cornerStyle)
                             Divider()
                             Toggle("液态玻璃卡片", isOn: $glassCards)
+                            Divider()
+                            NavigationLink {
+                                DockStylePickerView()
+                            } label: {
+                                HStack {
+                                    Text("底栏样式")
+                                        .foregroundColor(.primary)
+                                    Spacer()
+                                    Text(DockStyle.from(tabBarStyle).label)
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(Color(.systemGray3))
+                                }
+                            }
+                            Divider()
+                            Toggle("显示底栏文字", isOn: $showTabBarLabels)
                             Divider()
                             NavigationLink {
                                 AppIconPickerView()

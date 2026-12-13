@@ -86,7 +86,7 @@ struct SubscriptionsView: View {
     private var headerRow: some View {
         HStack(alignment: .center, spacing: 12) {
             Text("Hi, \(greetingName)!")
-                .font(.largeTitle)
+                .font(.system(size: 34, weight: .bold))
                 .fontWeight(.bold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -101,7 +101,7 @@ struct SubscriptionsView: View {
                 showingLibrary = true
             }
         }
-        .padding(.top, 8)
+        .padding(.top, 10)
     }
 
     private var pinnedHeaderRow: some View {
@@ -143,12 +143,12 @@ struct SubscriptionsView: View {
     private var pinnedSection: some View {
         ZStack(alignment: .bottomTrailing) {
             pinnedCardContent
-                .cardStyle(padding: 20, cornerRadius: 32)
+                .cardStyle(padding: 22, cornerRadius: 36)
 
             chooseCardsButton
-                .offset(x: -18, y: 24)
+                .offset(x: -18, y: 26)
         }
-        .padding(.bottom, 30)
+        .padding(.bottom, 34)
     }
 
     @ViewBuilder
@@ -180,7 +180,7 @@ struct SubscriptionsView: View {
                 }
                 .buttonStyle(.plain)
 
-                Spacer(minLength: 84)
+                Spacer(minLength: 96)
 
                 Text("最多展示 2 张卡片")
                     .font(.footnote)
@@ -215,9 +215,9 @@ struct SubscriptionsView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.black)
                 }
-                .frame(width: 38, height: 38)
+                .frame(width: 42, height: 42)
                 Text("选择卡片")
-                    .font(.body)
+                    .font(.headline)
                     .fontWeight(.semibold)
                     .foregroundColor(.white)
             }
@@ -299,70 +299,212 @@ struct SubscriptionsView: View {
     }
 }
 
-// MARK: - 选择卡片
+// MARK: - 选择卡片（视觉语言同添加订阅页：玻璃取消/搜索胶囊 + 白卡列表）
 
 struct ChooseCardsView: View {
     @EnvironmentObject private var store: Store
     @AppStorage("themeColor") private var themeColor: String = "purple"
     @Environment(\.dismiss) private var dismiss
+    @State private var searchText: String = ""
+    @State private var showingLibrary = false
+
+    private var filteredSubscriptions: [Subscription] {
+        let keyword = searchText.trimmingCharacters(in: .whitespaces)
+        let list = store.currentSubscriptions
+            .sorted { $0.upcomingRenewal() < $1.upcomingRenewal() }
+        guard !keyword.isEmpty else { return list }
+        return list.filter {
+            $0.name.localizedCaseInsensitiveContains(keyword)
+                || $0.category.localizedCaseInsensitiveContains(keyword)
+        }
+    }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if store.currentSubscriptions.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "rectangle.stack")
-                            .font(.system(size: 40))
-                            .foregroundColor(.secondary)
-                        Text("还没有订阅")
-                            .font(.headline)
-                        Text("先添加订阅，再回来挑要展示的卡片。")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .pageBackground()
-                } else {
-                    List {
-                        Section {
-                            ForEach(store.currentSubscriptions) { sub in
-                                Button(action: { toggle(sub) }) {
-                                    HStack(spacing: 12) {
-                                        IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 40)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(sub.name)
-                                                .foregroundColor(.primary)
-                                            Text("\(Format.money(sub.amount))\(sub.cycle.shortLabel)")
-                                                .font(.footnote)
-                                                .foregroundColor(.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: sub.isPinned ? "checkmark.circle.fill" : "circle")
-                                            .font(.system(size: 22))
-                                            .foregroundColor(sub.isPinned ? AppTheme.from(themeColor).color : Color(.systemGray3))
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(!sub.isPinned && store.pinnedSubscriptions.count >= 2)
-                                .opacity(!sub.isPinned && store.pinnedSubscriptions.count >= 2 ? 0.4 : 1)
-                            }
-                        } footer: {
-                            Text("最多展示 2 张卡片，在订阅页主要订阅区。已选 \(store.pinnedSubscriptions.count)/2。")
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    searchField
+                    subtitleRow
+                    if store.currentSubscriptions.isEmpty {
+                        emptyCard
+                    } else {
+                        subscriptionCard
                     }
                 }
+                .padding(16)
+                .padding(.bottom, 24)
             }
-            .navigationTitle("选择卡片")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
+            .pageBackground()
+            .navigationBarHidden(true)
+            .sheet(isPresented: $showingLibrary) {
+                ServiceLibraryView()
+                    .environmentObject(store)
             }
         }
     }
 
+    // MARK: 顶部
+
+    private var header: some View {
+        ZStack {
+            Text("选择卡片")
+                .font(.headline)
+            HStack {
+                Button(action: { dismiss() }) {
+                    Text("取消")
+                        .font(.body)
+                        .foregroundColor(AppTheme.from(themeColor).color)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 9)
+                        .nativeGlass(in: Capsule(), interactive: true)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundColor(.secondary)
+            TextField("搜索订阅名称", text: $searchText)
+                .autocorrectionDisabled()
+            if !searchText.isEmpty {
+                Button(action: { searchText = "" }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(Color(.systemGray3))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .nativeGlass(in: Capsule())
+    }
+
+    private var subtitleRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("最多展示 2 张卡片")
+                .font(.title3)
+                .fontWeight(.bold)
+            Spacer()
+            Text("已选 \(store.pinnedSubscriptions.count)/2")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+        }
+        .padding(.top, 2)
+    }
+
+    // MARK: 列表
+
+    private var subscriptionCard: some View {
+        VStack(spacing: 0) {
+            if filteredSubscriptions.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 28))
+                        .foregroundColor(.secondary)
+                    Text("没找到这个订阅")
+                        .font(.headline)
+                    Text("换个关键词试试。")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+            } else {
+                ForEach(Array(filteredSubscriptions.enumerated()), id: \.element.id) { index, sub in
+                    subscriptionRow(sub)
+                    if index < filteredSubscriptions.count - 1 {
+                        Divider()
+                            .padding(.leading, 68)
+                    }
+                }
+            }
+        }
+        .cardStyle(padding: 18)
+    }
+
+    private func subscriptionRow(_ sub: Subscription) -> some View {
+        let full = !sub.isPinned && store.pinnedSubscriptions.count >= 2
+        return HStack(spacing: 14) {
+            IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(sub.name)
+                    .font(.body)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.primary)
+                Text(rowSubtitle(sub))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+            Spacer()
+            Button(action: { toggle(sub) }) {
+                HStack(spacing: 5) {
+                    if sub.isPinned {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                    Text(sub.isPinned ? "已选" : "选择")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                }
+                .foregroundColor(sub.isPinned ? .white : .primary)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .nativeGlass(in: Capsule(), interactive: true,
+                             tint: sub.isPinned ? AppTheme.from(themeColor).color : nil)
+            }
+            .buttonStyle(.plain)
+            .disabled(full)
+        }
+        .padding(.vertical, 12)
+        .opacity(full ? 0.4 : 1)
+    }
+
+    private func rowSubtitle(_ sub: Subscription) -> String {
+        let base = sub.cycle == .buyout
+            ? "买断 · \(Format.date(sub.purchaseDate))"
+            : "下次续费 \(Format.shortDate(sub.upcomingRenewal()))"
+        return sub.category.isEmpty ? base : "\(sub.category) · \(base)"
+    }
+
+    // MARK: 空状态
+
+    private var emptyCard: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "rectangle.stack")
+                .font(.system(size: 40))
+                .foregroundColor(.secondary)
+            Text("还没有订阅")
+                .font(.headline)
+            Text("先添加订阅，再回来挑要展示的卡片。")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            Button(action: { showingLibrary = true }) {
+                Text("添加订阅")
+                    .font(.body)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 11)
+                    .nativeGlass(in: Capsule(), interactive: true,
+                                 tint: AppTheme.from(themeColor).color)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 36)
+        .cardStyle(padding: 18)
+    }
+
     private func toggle(_ sub: Subscription) {
-        store.setPinned(sub, pinned: !sub.isPinned)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            store.setPinned(sub, pinned: !sub.isPinned)
+        }
     }
 }
