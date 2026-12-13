@@ -133,6 +133,8 @@ struct Subscription: Identifiable, Codable, Equatable {
     var category: String = ""
     /// 币种代码（CNY/USD/...），v4 新增，旧存档缺失时默认 CNY
     var currency: String = "CNY"
+    /// 服务库原 App 图标文件名（svc-xxx，不含扩展名），v7 新增，空表示用符号图标
+    var iconImage: String = ""
 
     var currencyInfo: Currency { Currency.from(currency) }
     /// 金额折算人民币（近似汇率），账单汇总用
@@ -142,7 +144,7 @@ struct Subscription: Identifiable, Codable, Equatable {
 extension Subscription {
     enum CodingKeys: String, CodingKey {
         case id, name, amount, cycle, nextRenewalDate, purchaseDate
-        case note, symbol, colorName, isPinned, ledgerId, reminderDays, category, currency
+        case note, symbol, colorName, isPinned, ledgerId, reminderDays, category, currency, iconImage
     }
 
     /// 兼容旧存档：category（v2）、currency（v4）是后加字段，缺失时给默认值而不是解码失败
@@ -162,6 +164,7 @@ extension Subscription {
         reminderDays = try container.decodeIfPresent(Int.self, forKey: .reminderDays) ?? 1
         category = try container.decodeIfPresent(String.self, forKey: .category) ?? ""
         currency = try container.decodeIfPresent(String.self, forKey: .currency) ?? "CNY"
+        iconImage = try container.decodeIfPresent(String.self, forKey: .iconImage) ?? ""
     }
 }
 
@@ -171,6 +174,7 @@ struct SubscriptionPrefill {
     var category: String
     var symbol: String
     var colorName: String
+    var iconImage: String = ""
 }
 
 struct TransactionRecord: Identifiable, Codable, Equatable {

@@ -24,6 +24,7 @@ struct SubscriptionEditView: View {
     @State private var reminderDays: Int
     @State private var category: String
     @State private var currency: String
+    @State private var iconImage: String
 
     private let symbols = [
         "creditcard.fill", "play.tv.fill", "music.note", "film.fill",
@@ -52,6 +53,7 @@ struct SubscriptionEditView: View {
         _reminderDays = State(initialValue: subscription?.reminderDays ?? 1)
         _category = State(initialValue: subscription?.category ?? prefill?.category ?? "")
         _currency = State(initialValue: subscription?.currency ?? "CNY")
+        _iconImage = State(initialValue: subscription?.iconImage ?? prefill?.iconImage ?? "")
     }
 
     private var canSave: Bool {
@@ -98,7 +100,7 @@ struct SubscriptionEditView: View {
                 Section("图标") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 12)], spacing: 12) {
                         ForEach(symbols, id: \.self) { item in
-                            Button(action: { symbol = item }) {
+                            Button(action: { symbol = item; iconImage = "" }) {
                                 Image(systemName: item)
                                     .font(.system(size: 20))
                                     .foregroundColor(symbol == item ? .white : resolvedColor(colorName))
@@ -204,6 +206,7 @@ struct SubscriptionEditView: View {
         sub.reminderDays = reminderDays
         sub.category = category.trimmingCharacters(in: .whitespaces)
         sub.currency = currency
+        sub.iconImage = iconImage
         store.upsertSubscription(sub)
         onSave?()
         dismiss()

@@ -7,13 +7,15 @@ struct ServicePreset: Identifiable {
     var name: String
     var category: String
     var symbol: String
-    /// 品牌色块颜色（自绘色块 + SF Symbol，不用真实商标图片）
+    /// 品牌色块颜色（无原图标时的回退色块 + SF Symbol）
     var brandColor: Color
     /// 预填到编辑表单的颜色名（Palette 里的名字）
     var colorName: String
+    /// 原 App 图标文件名（svc-xxx，ServiceIcons 目录），空表示回退品牌色符号块
+    var iconImage: String = ""
 
     var prefill: SubscriptionPrefill {
-        SubscriptionPrefill(name: name, category: category, symbol: symbol, colorName: colorName)
+        SubscriptionPrefill(name: name, category: category, symbol: symbol, colorName: colorName, iconImage: iconImage)
     }
 }
 
@@ -34,84 +36,236 @@ enum ServiceLibrary {
         ServiceCategory(name: "购物会员", symbol: "cart.fill", color: .orange),
         ServiceCategory(name: "游戏", symbol: "gamecontroller.fill", color: .indigo),
         ServiceCategory(name: "阅读资讯", symbol: "book.fill", color: .teal),
+        ServiceCategory(name: "学习教育", symbol: "graduationcap.fill", color: .blue),
         ServiceCategory(name: "健身健康", symbol: "heart.fill", color: .green)
     ]
 
     static let presets: [ServicePreset] = [
         // 影音娱乐
         ServicePreset(name: "腾讯视频", category: "影音娱乐", symbol: "play.tv.fill",
-                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.95), colorName: "blue"),
+                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.95), colorName: "blue", iconImage: "svc-tencent-video"),
         ServicePreset(name: "爱奇艺", category: "影音娱乐", symbol: "play.rectangle.fill",
-                      brandColor: Color(red: 0.10, green: 0.75, blue: 0.35), colorName: "green"),
+                      brandColor: Color(red: 0.10, green: 0.75, blue: 0.35), colorName: "green", iconImage: "svc-iqiyi"),
         ServicePreset(name: "芒果TV", category: "影音娱乐", symbol: "tv.fill",
-                      brandColor: Color(red: 0.98, green: 0.45, blue: 0.10), colorName: "orange"),
+                      brandColor: Color(red: 0.98, green: 0.45, blue: 0.10), colorName: "orange", iconImage: "svc-mango-tv"),
         ServicePreset(name: "优酷", category: "影音娱乐", symbol: "play.circle.fill",
-                      brandColor: Color(red: 0.15, green: 0.65, blue: 0.95), colorName: "blue"),
+                      brandColor: Color(red: 0.15, green: 0.65, blue: 0.95), colorName: "blue", iconImage: "svc-youku"),
         ServicePreset(name: "哔哩哔哩", category: "影音娱乐", symbol: "play.rectangle.fill",
-                      brandColor: Color(red: 0.98, green: 0.45, blue: 0.62), colorName: "pink"),
+                      brandColor: Color(red: 0.98, green: 0.45, blue: 0.62), colorName: "pink", iconImage: "svc-bilibili"),
         ServicePreset(name: "咪咕视频", category: "影音娱乐", symbol: "tv.fill",
-                      brandColor: Color(red: 0.85, green: 0.15, blue: 0.25), colorName: "red"),
+                      brandColor: Color(red: 0.85, green: 0.15, blue: 0.25), colorName: "red", iconImage: "svc-migu-video"),
         ServicePreset(name: "Netflix", category: "影音娱乐", symbol: "film.fill",
-                      brandColor: Color(red: 0.75, green: 0.05, blue: 0.10), colorName: "red"),
+                      brandColor: Color(red: 0.75, green: 0.05, blue: 0.10), colorName: "red", iconImage: "svc-netflix"),
         ServicePreset(name: "YouTube Premium", category: "影音娱乐", symbol: "play.rectangle.fill",
-                      brandColor: Color(red: 0.95, green: 0.10, blue: 0.10), colorName: "red"),
+                      brandColor: Color(red: 0.95, green: 0.10, blue: 0.10), colorName: "red", iconImage: "svc-youtube"),
+        ServicePreset(name: "喜马拉雅", category: "影音娱乐", symbol: "headphones",
+                      brandColor: Color(red: 0.95, green: 0.35, blue: 0.15), colorName: "orange", iconImage: "svc-ximalaya"),
+        ServicePreset(name: "蜻蜓FM", category: "影音娱乐", symbol: "radio.fill",
+                      brandColor: Color(red: 0.90, green: 0.20, blue: 0.20), colorName: "red", iconImage: "svc-qingting-fm"),
+        ServicePreset(name: "荔枝", category: "影音娱乐", symbol: "mic.fill",
+                      brandColor: Color(red: 0.85, green: 0.25, blue: 0.35), colorName: "pink", iconImage: "svc-lizhi"),
+        ServicePreset(name: "搜狐视频", category: "影音娱乐", symbol: "play.tv.fill",
+                      brandColor: Color(red: 0.85, green: 0.20, blue: 0.20), colorName: "red", iconImage: "svc-sohu-video"),
+        ServicePreset(name: "PPTV", category: "影音娱乐", symbol: "tv.fill",
+                      brandColor: Color(red: 0.15, green: 0.45, blue: 0.90), colorName: "blue", iconImage: "svc-pptv"),
+        ServicePreset(name: "Disney+", category: "影音娱乐", symbol: "film.fill",
+                      brandColor: Color(red: 0.10, green: 0.20, blue: 0.55), colorName: "indigo", iconImage: "svc-disney-plus"),
+        ServicePreset(name: "Max", category: "影音娱乐", symbol: "film.fill",
+                      brandColor: Color(red: 0.10, green: 0.10, blue: 0.15), colorName: "black", iconImage: "svc-max"),
+        ServicePreset(name: "Hulu", category: "影音娱乐", symbol: "play.rectangle.fill",
+                      brandColor: Color(red: 0.15, green: 0.85, blue: 0.45), colorName: "green", iconImage: "svc-hulu"),
+        ServicePreset(name: "Amazon Prime", category: "影音娱乐", symbol: "play.rectangle.fill",
+                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.95), colorName: "blue", iconImage: "svc-amazon-prime"),
+        ServicePreset(name: "Apple TV+", category: "影音娱乐", symbol: "apple.logo",
+                      brandColor: Color(red: 0.10, green: 0.10, blue: 0.12), colorName: "black", iconImage: "svc-apple-tv"),
+        ServicePreset(name: "Paramount+", category: "影音娱乐", symbol: "film.fill",
+                      brandColor: Color(red: 0.10, green: 0.35, blue: 0.95), colorName: "blue", iconImage: "svc-paramount-plus"),
+        ServicePreset(name: "Peacock", category: "影音娱乐", symbol: "play.rectangle.fill",
+                      brandColor: Color(red: 0.10, green: 0.10, blue: 0.12), colorName: "black", iconImage: "svc-peacock"),
+        ServicePreset(name: "Crunchyroll", category: "影音娱乐", symbol: "play.rectangle.fill",
+                      brandColor: Color(red: 0.98, green: 0.45, blue: 0.10), colorName: "orange", iconImage: "svc-crunchyroll"),
+        ServicePreset(name: "Twitch", category: "影音娱乐", symbol: "video.fill",
+                      brandColor: Color(red: 0.55, green: 0.30, blue: 0.95), colorName: "purple", iconImage: "svc-twitch"),
         // 音乐
         ServicePreset(name: "QQ音乐", category: "音乐", symbol: "music.note",
-                      brandColor: Color(red: 0.10, green: 0.78, blue: 0.45), colorName: "green"),
+                      brandColor: Color(red: 0.10, green: 0.78, blue: 0.45), colorName: "green", iconImage: "svc-qq-music"),
         ServicePreset(name: "酷狗音乐", category: "音乐", symbol: "music.note",
-                      brandColor: Color(red: 0.10, green: 0.45, blue: 0.95), colorName: "blue"),
+                      brandColor: Color(red: 0.10, green: 0.45, blue: 0.95), colorName: "blue", iconImage: "svc-kugou-music"),
         ServicePreset(name: "网易云音乐", category: "音乐", symbol: "music.note",
-                      brandColor: Color(red: 0.85, green: 0.15, blue: 0.18), colorName: "red"),
+                      brandColor: Color(red: 0.85, green: 0.15, blue: 0.18), colorName: "red", iconImage: "svc-netease-music"),
         ServicePreset(name: "Apple Music", category: "音乐", symbol: "music.note",
-                      brandColor: Color(red: 0.95, green: 0.25, blue: 0.38), colorName: "pink"),
+                      brandColor: Color(red: 0.95, green: 0.25, blue: 0.38), colorName: "pink", iconImage: "svc-apple-music"),
         ServicePreset(name: "Spotify", category: "音乐", symbol: "headphones",
-                      brandColor: Color(red: 0.12, green: 0.72, blue: 0.35), colorName: "green"),
+                      brandColor: Color(red: 0.12, green: 0.72, blue: 0.35), colorName: "green", iconImage: "svc-spotify"),
+        ServicePreset(name: "酷我音乐", category: "音乐", symbol: "music.note",
+                      brandColor: Color(red: 0.95, green: 0.65, blue: 0.10), colorName: "orange", iconImage: "svc-kuwo-music"),
+        ServicePreset(name: "咪咕音乐", category: "音乐", symbol: "music.note",
+                      brandColor: Color(red: 0.90, green: 0.25, blue: 0.40), colorName: "pink", iconImage: "svc-migu-music"),
+        ServicePreset(name: "TIDAL", category: "音乐", symbol: "music.note",
+                      brandColor: Color(red: 0.10, green: 0.10, blue: 0.12), colorName: "black", iconImage: "svc-tidal"),
+        ServicePreset(name: "Deezer", category: "音乐", symbol: "music.note",
+                      brandColor: Color(red: 0.55, green: 0.25, blue: 0.85), colorName: "purple", iconImage: "svc-deezer"),
         // 云存储
         ServicePreset(name: "iCloud+", category: "云存储", symbol: "cloud.fill",
-                      brandColor: Color(red: 0.20, green: 0.55, blue: 0.98), colorName: "blue"),
+                      brandColor: Color(red: 0.20, green: 0.55, blue: 0.98), colorName: "blue", iconImage: ""),
         ServicePreset(name: "百度网盘", category: "云存储", symbol: "externaldrive.fill",
-                      brandColor: Color(red: 0.20, green: 0.45, blue: 0.98), colorName: "blue"),
+                      brandColor: Color(red: 0.20, green: 0.45, blue: 0.98), colorName: "blue", iconImage: "svc-baidu-netdisk"),
         ServicePreset(name: "夸克网盘", category: "云存储", symbol: "externaldrive.fill",
-                      brandColor: Color(red: 0.35, green: 0.30, blue: 0.95), colorName: "indigo"),
+                      brandColor: Color(red: 0.35, green: 0.30, blue: 0.95), colorName: "indigo", iconImage: "svc-quark"),
         ServicePreset(name: "阿里云盘", category: "云存储", symbol: "cloud.fill",
-                      brandColor: Color(red: 0.45, green: 0.35, blue: 0.98), colorName: "purple"),
+                      brandColor: Color(red: 0.45, green: 0.35, blue: 0.98), colorName: "purple", iconImage: "svc-aliyun-drive"),
+        ServicePreset(name: "115网盘", category: "云存储", symbol: "externaldrive.fill",
+                      brandColor: Color(red: 0.10, green: 0.45, blue: 0.85), colorName: "blue", iconImage: "svc-115-netdisk"),
+        ServicePreset(name: "天翼云盘", category: "云存储", symbol: "cloud.fill",
+                      brandColor: Color(red: 0.15, green: 0.60, blue: 0.95), colorName: "blue", iconImage: "svc-tianyi-cloud"),
+        ServicePreset(name: "移动云盘", category: "云存储", symbol: "cloud.fill",
+                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.90), colorName: "blue", iconImage: "svc-mobile-cloud"),
+        ServicePreset(name: "Google One", category: "云存储", symbol: "cloud.fill",
+                      brandColor: Color(red: 0.25, green: 0.55, blue: 0.95), colorName: "blue", iconImage: "svc-google-one"),
+        ServicePreset(name: "Dropbox", category: "云存储", symbol: "externaldrive.fill",
+                      brandColor: Color(red: 0.10, green: 0.40, blue: 0.95), colorName: "blue", iconImage: "svc-dropbox"),
+        ServicePreset(name: "OneDrive", category: "云存储", symbol: "cloud.fill",
+                      brandColor: Color(red: 0.15, green: 0.50, blue: 0.95), colorName: "blue", iconImage: "svc-onedrive"),
         // 工具效率
         ServicePreset(name: "WPS会员", category: "工具效率", symbol: "doc.text.fill",
-                      brandColor: Color(red: 0.92, green: 0.25, blue: 0.20), colorName: "red"),
+                      brandColor: Color(red: 0.92, green: 0.25, blue: 0.20), colorName: "red", iconImage: "svc-wps"),
         ServicePreset(name: "ChatGPT Plus", category: "工具效率", symbol: "sparkles",
-                      brandColor: Color(red: 0.08, green: 0.55, blue: 0.48), colorName: "teal"),
+                      brandColor: Color(red: 0.08, green: 0.55, blue: 0.48), colorName: "teal", iconImage: "svc-chatgpt"),
         ServicePreset(name: "Notion", category: "工具效率", symbol: "note.text",
-                      brandColor: Color(red: 0.15, green: 0.15, blue: 0.17), colorName: "black"),
+                      brandColor: Color(red: 0.15, green: 0.15, blue: 0.17), colorName: "black", iconImage: "svc-notion"),
         ServicePreset(name: "印象笔记", category: "工具效率", symbol: "leaf.fill",
-                      brandColor: Color(red: 0.15, green: 0.70, blue: 0.40), colorName: "green"),
+                      brandColor: Color(red: 0.15, green: 0.70, blue: 0.40), colorName: "green", iconImage: "svc-evernote"),
+        ServicePreset(name: "迅雷", category: "工具效率", symbol: "bolt.fill",
+                      brandColor: Color(red: 0.15, green: 0.55, blue: 0.95), colorName: "blue", iconImage: "svc-xunlei"),
+        ServicePreset(name: "石墨文档", category: "工具效率", symbol: "doc.text.fill",
+                      brandColor: Color(red: 0.20, green: 0.20, blue: 0.22), colorName: "black", iconImage: "svc-shimo"),
+        ServicePreset(name: "语雀", category: "工具效率", symbol: "note.text",
+                      brandColor: Color(red: 0.15, green: 0.75, blue: 0.45), colorName: "green", iconImage: "svc-yuque"),
+        ServicePreset(name: "飞书", category: "工具效率", symbol: "message.fill",
+                      brandColor: Color(red: 0.20, green: 0.55, blue: 0.95), colorName: "blue", iconImage: "svc-feishu"),
+        ServicePreset(name: "钉钉", category: "工具效率", symbol: "message.fill",
+                      brandColor: Color(red: 0.15, green: 0.50, blue: 0.98), colorName: "blue", iconImage: "svc-dingtalk"),
+        ServicePreset(name: "有道云笔记", category: "工具效率", symbol: "note.text",
+                      brandColor: Color(red: 0.25, green: 0.55, blue: 0.95), colorName: "blue", iconImage: "svc-youdao-note"),
+        ServicePreset(name: "滴答清单", category: "工具效率", symbol: "checkmark.circle.fill",
+                      brandColor: Color(red: 0.25, green: 0.55, blue: 0.95), colorName: "blue", iconImage: "svc-ticktick"),
+        ServicePreset(name: "夸克", category: "工具效率", symbol: "globe",
+                      brandColor: Color(red: 0.30, green: 0.35, blue: 0.95), colorName: "indigo", iconImage: "svc-quark-browser"),
+        ServicePreset(name: "UC浏览器", category: "工具效率", symbol: "globe",
+                      brandColor: Color(red: 0.98, green: 0.50, blue: 0.10), colorName: "orange", iconImage: "svc-uc-browser"),
+        ServicePreset(name: "Microsoft 365", category: "工具效率", symbol: "doc.text.fill",
+                      brandColor: Color(red: 0.85, green: 0.30, blue: 0.20), colorName: "red", iconImage: "svc-microsoft-365"),
+        ServicePreset(name: "Adobe Creative Cloud", category: "工具效率", symbol: "paintbrush.fill",
+                      brandColor: Color(red: 0.85, green: 0.10, blue: 0.15), colorName: "red", iconImage: ""),
+        ServicePreset(name: "Canva", category: "工具效率", symbol: "paintbrush.fill",
+                      brandColor: Color(red: 0.45, green: 0.35, blue: 0.95), colorName: "purple", iconImage: "svc-canva"),
+        ServicePreset(name: "Figma", category: "工具效率", symbol: "paintbrush.fill",
+                      brandColor: Color(red: 0.15, green: 0.15, blue: 0.17), colorName: "black", iconImage: "svc-figma"),
+        ServicePreset(name: "Todoist", category: "工具效率", symbol: "checkmark.circle.fill",
+                      brandColor: Color(red: 0.90, green: 0.30, blue: 0.25), colorName: "red", iconImage: "svc-todoist"),
+        ServicePreset(name: "1Password", category: "工具效率", symbol: "lock.fill",
+                      brandColor: Color(red: 0.15, green: 0.45, blue: 0.95), colorName: "blue", iconImage: "svc-1password"),
+        ServicePreset(name: "NordVPN", category: "工具效率", symbol: "lock.shield.fill",
+                      brandColor: Color(red: 0.15, green: 0.35, blue: 0.85), colorName: "indigo", iconImage: "svc-nordvpn"),
+        ServicePreset(name: "Grammarly", category: "工具效率", symbol: "textformat",
+                      brandColor: Color(red: 0.10, green: 0.70, blue: 0.40), colorName: "green", iconImage: "svc-grammarly"),
+        ServicePreset(name: "GitHub Copilot", category: "工具效率", symbol: "chevron.left.forwardslash.chevron.right",
+                      brandColor: Color(red: 0.15, green: 0.15, blue: 0.17), colorName: "black", iconImage: "svc-github"),
+        ServicePreset(name: "Claude", category: "工具效率", symbol: "sparkles",
+                      brandColor: Color(red: 0.85, green: 0.50, blue: 0.35), colorName: "orange", iconImage: "svc-claude"),
+        ServicePreset(name: "Gemini", category: "工具效率", symbol: "sparkles",
+                      brandColor: Color(red: 0.30, green: 0.50, blue: 0.95), colorName: "blue", iconImage: "svc-gemini"),
+        ServicePreset(name: "Perplexity", category: "工具效率", symbol: "magnifyingglass",
+                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.60), colorName: "teal", iconImage: "svc-perplexity"),
+        ServicePreset(name: "Midjourney", category: "工具效率", symbol: "photo.fill",
+                      brandColor: Color(red: 0.15, green: 0.15, blue: 0.20), colorName: "black", iconImage: ""),
+        ServicePreset(name: "Discord", category: "工具效率", symbol: "message.fill",
+                      brandColor: Color(red: 0.35, green: 0.40, blue: 0.95), colorName: "indigo", iconImage: "svc-discord"),
+        ServicePreset(name: "Telegram", category: "工具效率", symbol: "paperplane.fill",
+                      brandColor: Color(red: 0.15, green: 0.60, blue: 0.95), colorName: "blue", iconImage: "svc-telegram"),
+        ServicePreset(name: "X", category: "工具效率", symbol: "message.fill",
+                      brandColor: Color(red: 0.10, green: 0.10, blue: 0.12), colorName: "black", iconImage: "svc-x"),
+        ServicePreset(name: "LinkedIn", category: "工具效率", symbol: "briefcase.fill",
+                      brandColor: Color(red: 0.10, green: 0.40, blue: 0.75), colorName: "blue", iconImage: "svc-linkedin"),
         // 购物会员
         ServicePreset(name: "88VIP", category: "购物会员", symbol: "crown.fill",
-                      brandColor: Color(red: 0.85, green: 0.55, blue: 0.15), colorName: "orange"),
+                      brandColor: Color(red: 0.85, green: 0.55, blue: 0.15), colorName: "orange", iconImage: "svc-taobao"),
         ServicePreset(name: "京东PLUS", category: "购物会员", symbol: "bag.fill",
-                      brandColor: Color(red: 0.90, green: 0.15, blue: 0.20), colorName: "red"),
+                      brandColor: Color(red: 0.90, green: 0.15, blue: 0.20), colorName: "red", iconImage: "svc-jd"),
         ServicePreset(name: "美团会员", category: "购物会员", symbol: "ticket.fill",
-                      brandColor: Color(red: 0.98, green: 0.75, blue: 0.10), colorName: "orange"),
+                      brandColor: Color(red: 0.98, green: 0.75, blue: 0.10), colorName: "orange", iconImage: "svc-meituan"),
         ServicePreset(name: "饿了么会员", category: "购物会员", symbol: "fork.knife",
-                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.98), colorName: "blue"),
+                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.98), colorName: "blue", iconImage: "svc-eleme"),
+        ServicePreset(name: "山姆会员", category: "购物会员", symbol: "cart.fill",
+                      brandColor: Color(red: 0.10, green: 0.30, blue: 0.60), colorName: "indigo", iconImage: "svc-sams-club"),
+        ServicePreset(name: "盒马", category: "购物会员", symbol: "cart.fill",
+                      brandColor: Color(red: 0.15, green: 0.65, blue: 0.85), colorName: "teal", iconImage: "svc-hema"),
+        ServicePreset(name: "叮咚买菜", category: "购物会员", symbol: "cart.fill",
+                      brandColor: Color(red: 0.20, green: 0.75, blue: 0.35), colorName: "green", iconImage: "svc-dingdong"),
+        ServicePreset(name: "网易严选", category: "购物会员", symbol: "bag.fill",
+                      brandColor: Color(red: 0.75, green: 0.55, blue: 0.35), colorName: "orange", iconImage: "svc-yanxuan"),
+        ServicePreset(name: "苏宁易购", category: "购物会员", symbol: "bag.fill",
+                      brandColor: Color(red: 0.98, green: 0.60, blue: 0.10), colorName: "orange", iconImage: "svc-suning"),
         // 游戏
         ServicePreset(name: "Nintendo Switch Online", category: "游戏", symbol: "gamecontroller.fill",
-                      brandColor: Color(red: 0.90, green: 0.10, blue: 0.18), colorName: "red"),
+                      brandColor: Color(red: 0.90, green: 0.10, blue: 0.18), colorName: "red", iconImage: "svc-nintendo-switch-online"),
         ServicePreset(name: "PlayStation Plus", category: "游戏", symbol: "gamecontroller.fill",
-                      brandColor: Color(red: 0.10, green: 0.25, blue: 0.75), colorName: "indigo"),
+                      brandColor: Color(red: 0.10, green: 0.25, blue: 0.75), colorName: "indigo", iconImage: "svc-playstation"),
         ServicePreset(name: "Xbox Game Pass", category: "游戏", symbol: "gamecontroller.fill",
-                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.15), colorName: "green"),
+                      brandColor: Color(red: 0.10, green: 0.55, blue: 0.15), colorName: "green", iconImage: "svc-xbox"),
+        ServicePreset(name: "王者荣耀", category: "游戏", symbol: "gamecontroller.fill",
+                      brandColor: Color(red: 0.85, green: 0.65, blue: 0.20), colorName: "orange", iconImage: "svc-honor-of-kings"),
+        ServicePreset(name: "和平精英", category: "游戏", symbol: "gamecontroller.fill",
+                      brandColor: Color(red: 0.35, green: 0.45, blue: 0.25), colorName: "green", iconImage: "svc-peacekeeper-elite"),
+        ServicePreset(name: "原神", category: "游戏", symbol: "gamecontroller.fill",
+                      brandColor: Color(red: 0.95, green: 0.85, blue: 0.65), colorName: "orange", iconImage: "svc-genshin"),
+        ServicePreset(name: "网易云游戏", category: "游戏", symbol: "gamecontroller.fill",
+                      brandColor: Color(red: 0.85, green: 0.20, blue: 0.20), colorName: "red", iconImage: "svc-netease-cloud-game"),
         // 阅读资讯
         ServicePreset(name: "知乎盐选", category: "阅读资讯", symbol: "bubble.left.fill",
-                      brandColor: Color(red: 0.10, green: 0.45, blue: 0.98), colorName: "blue"),
+                      brandColor: Color(red: 0.10, green: 0.45, blue: 0.98), colorName: "blue", iconImage: "svc-zhihu"),
         ServicePreset(name: "微信读书", category: "阅读资讯", symbol: "book.fill",
-                      brandColor: Color(red: 0.15, green: 0.65, blue: 0.85), colorName: "teal"),
+                      brandColor: Color(red: 0.15, green: 0.65, blue: 0.85), colorName: "teal", iconImage: "svc-weread"),
         ServicePreset(name: "得到", category: "阅读资讯", symbol: "headphones",
-                      brandColor: Color(red: 0.98, green: 0.50, blue: 0.15), colorName: "orange"),
+                      brandColor: Color(red: 0.98, green: 0.50, blue: 0.15), colorName: "orange", iconImage: "svc-dedao"),
+        ServicePreset(name: "哔哩哔哩漫画", category: "阅读资讯", symbol: "book.fill",
+                      brandColor: Color(red: 0.98, green: 0.55, blue: 0.65), colorName: "pink", iconImage: "svc-bilibili-comic"),
+        ServicePreset(name: "快看漫画", category: "阅读资讯", symbol: "book.fill",
+                      brandColor: Color(red: 0.98, green: 0.75, blue: 0.15), colorName: "orange", iconImage: ""),
+        ServicePreset(name: "腾讯动漫", category: "阅读资讯", symbol: "book.fill",
+                      brandColor: Color(red: 0.95, green: 0.45, blue: 0.20), colorName: "orange", iconImage: "svc-tencent-comic"),
+        ServicePreset(name: "起点读书", category: "阅读资讯", symbol: "book.fill",
+                      brandColor: Color(red: 0.85, green: 0.20, blue: 0.20), colorName: "red", iconImage: "svc-qidian"),
+        ServicePreset(name: "番茄小说", category: "阅读资讯", symbol: "book.fill",
+                      brandColor: Color(red: 0.95, green: 0.35, blue: 0.20), colorName: "orange", iconImage: "svc-fanqie-novel"),
+        ServicePreset(name: "掌阅iReader", category: "阅读资讯", symbol: "book.fill",
+                      brandColor: Color(red: 0.85, green: 0.25, blue: 0.25), colorName: "red", iconImage: "svc-ireader"),
+        ServicePreset(name: "Audible", category: "阅读资讯", symbol: "headphones",
+                      brandColor: Color(red: 0.95, green: 0.55, blue: 0.15), colorName: "orange", iconImage: "svc-audible"),
+        ServicePreset(name: "Kindle Unlimited", category: "阅读资讯", symbol: "book.fill",
+                      brandColor: Color(red: 0.15, green: 0.55, blue: 0.75), colorName: "teal", iconImage: "svc-kindle"),
+        // 学习教育
+        ServicePreset(name: "Duolingo", category: "学习教育", symbol: "graduationcap.fill",
+                      brandColor: Color(red: 0.35, green: 0.80, blue: 0.20), colorName: "green", iconImage: "svc-duolingo"),
+        ServicePreset(name: "扇贝单词", category: "学习教育", symbol: "graduationcap.fill",
+                      brandColor: Color(red: 0.20, green: 0.75, blue: 0.65), colorName: "teal", iconImage: "svc-shanbei"),
+        ServicePreset(name: "百词斩", category: "学习教育", symbol: "graduationcap.fill",
+                      brandColor: Color(red: 0.15, green: 0.45, blue: 0.90), colorName: "blue", iconImage: "svc-baicizhan"),
+        ServicePreset(name: "Coursera", category: "学习教育", symbol: "graduationcap.fill",
+                      brandColor: Color(red: 0.10, green: 0.35, blue: 0.85), colorName: "blue", iconImage: "svc-coursera"),
+        ServicePreset(name: "百度文库", category: "学习教育", symbol: "doc.text.fill",
+                      brandColor: Color(red: 0.15, green: 0.65, blue: 0.45), colorName: "green", iconImage: "svc-baidu-wenku"),
         // 健身健康
         ServicePreset(name: "Keep", category: "健身健康", symbol: "figure.run",
-                      brandColor: Color(red: 0.35, green: 0.30, blue: 0.85), colorName: "purple"),
+                      brandColor: Color(red: 0.35, green: 0.30, blue: 0.85), colorName: "purple", iconImage: "svc-keep"),
         ServicePreset(name: "Apple Fitness+", category: "健身健康", symbol: "heart.fill",
-                      brandColor: Color(red: 0.95, green: 0.20, blue: 0.45), colorName: "pink")
+                      brandColor: Color(red: 0.95, green: 0.20, blue: 0.45), colorName: "pink", iconImage: "svc-apple-fitness"),
+        ServicePreset(name: "Headspace", category: "健身健康", symbol: "heart.fill",
+                      brandColor: Color(red: 0.98, green: 0.55, blue: 0.20), colorName: "orange", iconImage: "svc-headspace"),
+        ServicePreset(name: "Calm", category: "健身健康", symbol: "moon.fill",
+                      brandColor: Color(red: 0.25, green: 0.45, blue: 0.90), colorName: "blue", iconImage: "svc-calm"),
+        ServicePreset(name: "Strava", category: "健身健康", symbol: "figure.run",
+                      brandColor: Color(red: 0.98, green: 0.40, blue: 0.15), colorName: "orange", iconImage: "svc-strava")
     ]
 }
 
@@ -268,7 +422,7 @@ struct ServiceLibraryView: View {
     // MARK: 服务列表
 
     private var serviceCard: some View {
-        VStack(spacing: 0) {
+        LazyVStack(spacing: 0) {
             if filteredPresets.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
@@ -331,14 +485,22 @@ struct ServiceLibraryView: View {
 
     private func serviceRow(_ preset: ServicePreset) -> some View {
         HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(preset.brandColor)
-                Image(systemName: preset.symbol)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(.white)
+            if !preset.iconImage.isEmpty, let uiImage = UIImage(named: preset.iconImage) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 52, height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(preset.brandColor)
+                    Image(systemName: preset.symbol)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundColor(.white)
+                }
+                .frame(width: 52, height: 52)
             }
-            .frame(width: 52, height: 52)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(preset.name)

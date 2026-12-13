@@ -460,20 +460,32 @@ struct IconBadge: View {
     var symbol: String
     var colorName: String = "theme"
     var size: CGFloat = 48
+    /// 服务库原 App 图标文件名（svc-xxx），非空且图片存在时优先显示原图标
+    var iconImage: String = ""
 
     private var resolvedColor: Color {
         colorName == "theme" ? AppTheme.from(themeColor).color : Palette.color(colorName)
     }
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
-                .fill(resolvedColor.opacity(0.14))
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundColor(resolvedColor)
+        Group {
+            if !iconImage.isEmpty, let uiImage = UIImage(named: iconImage) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
+                        .fill(resolvedColor.opacity(0.14))
+                    Image(systemName: symbol)
+                        .font(.system(size: size * 0.42, weight: .semibold))
+                        .foregroundColor(resolvedColor)
+                }
+                .frame(width: size, height: size)
+            }
         }
-        .frame(width: size, height: size)
     }
 }
 

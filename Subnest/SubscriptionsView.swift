@@ -258,7 +258,7 @@ struct SubscriptionsView: View {
         let renewal = sub.upcomingRenewal()
         let days = DateUtil.daysBetween(Date(), renewal)
         return HStack(spacing: 16) {
-            IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 60)
+            IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 60, iconImage: sub.iconImage)
             VStack(alignment: .leading, spacing: 5) {
                 Text(sub.name)
                     .font(.title3)
@@ -293,7 +293,7 @@ struct SubscriptionsView: View {
 
     private func subscriptionRow(_ sub: Subscription) -> some View {
         HStack(spacing: 14) {
-            IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 56)
+            IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 56, iconImage: sub.iconImage)
             VStack(alignment: .leading, spacing: 4) {
                 Text(sub.name)
                     .font(.body)
@@ -461,7 +461,7 @@ struct ChooseCardsView: View {
     private func subscriptionRow(_ sub: Subscription) -> some View {
         let full = !sub.isPinned && store.pinnedSubscriptions.count >= Store.maxPinned
         return HStack(spacing: 14) {
-            IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 52)
+            IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 52, iconImage: sub.iconImage)
             VStack(alignment: .leading, spacing: 3) {
                 Text(sub.name)
                     .font(.body)
