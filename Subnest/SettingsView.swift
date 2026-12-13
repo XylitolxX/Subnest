@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("backgroundStyle") private var backgroundStyle: String = "gray"
     @AppStorage("cornerStyle") private var cornerStyle: String = "round"
     @AppStorage("nickname") private var nickname: String = ""
+    @AppStorage("signature") private var signature: String = ""
     @AppStorage("appIcon") private var appIcon: String = "default"
     @AppStorage("glassCards") private var glassCards: Bool = false
     @AppStorage("tabBarStyle") private var tabBarStyle: String = "original"
@@ -81,6 +82,26 @@ struct SettingsView: View {
                             Divider()
                             Toggle("流水预算设置", isOn: $budgetEnabled)
                                 .padding(.vertical, 6)
+                            Divider()
+                            NavigationLink {
+                                BillImportView()
+                                    .environmentObject(store)
+                            } label: {
+                                settingsRow(title: "账单导入", value: "CSV")
+                            }
+                            Divider()
+                            NavigationLink {
+                                DataBackupView()
+                                    .environmentObject(store)
+                            } label: {
+                                settingsRow(title: "数据备份", value: "导出 / 导入")
+                            }
+                            Divider()
+                            NavigationLink {
+                                ShortcutsHelpView()
+                            } label: {
+                                settingsRow(title: "快捷指令", value: "URL 记账")
+                            }
                         }
                         .cardStyle(padding: 18)
                     }
@@ -211,6 +232,21 @@ struct SettingsView: View {
         }
     }
 
+    private func settingsRow(title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+                .foregroundColor(.primary)
+            Spacer()
+            Text(value)
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(.systemGray3))
+        }
+        .padding(.vertical, 10)
+    }
+
     private var userCard: some View {
         NavigationLink {
             ProfileView()
@@ -222,9 +258,11 @@ struct SettingsView: View {
                         .font(.title3)
                         .fontWeight(.bold)
                         .foregroundColor(.primary)
-                    Text("个人信息 · 头像与昵称")
+                    Text(signature.trimmingCharacters(in: .whitespaces).isEmpty
+                         ? "个人信息 · 头像、昵称与签名" : signature)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -443,7 +481,7 @@ struct AboutView: View {
                     Text("统计口径：循环订阅按续费计划计入，买断仅在购买日期计入一次；流水按消费日期计入，退款会抵扣当月流水支出。订阅与流水独立统计，不会自动合并或去重。")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
-                    Text("数据只保存在这台手机本地，不联网、不注册账号。卸载 App 会删除全部数据，请留意。")
+                    Text("数据只保存在这台手机本地，不联网、不注册账号。卸载 App 会删除全部数据，请在设置→数据备份里定期导出备份。")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }

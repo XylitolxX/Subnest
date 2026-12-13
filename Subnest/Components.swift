@@ -17,6 +17,22 @@ enum Format {
         hidden ? "¥••••" : money(value)
     }
 
+    /// 按币种符号显示（订阅多币种用）；JPY/KRW 等大面额币种不显示小数
+    static func money(_ value: Double, currency: String) -> String {
+        let info = Currency.from(currency)
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        let noFraction = (info == .jpy || info == .krw) && value == value.rounded()
+        formatter.minimumFractionDigits = noFraction ? 0 : 2
+        formatter.maximumFractionDigits = noFraction ? 0 : 2
+        let number = formatter.string(from: NSNumber(value: abs(value))) ?? "0.00"
+        return (value < 0 ? "-" : "") + info.symbol + number
+    }
+
+    static func money(_ value: Double, currency: String, hidden: Bool) -> String {
+        hidden ? Currency.from(currency).symbol + "••••" : money(value, currency: currency)
+    }
+
     static func date(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
@@ -275,6 +291,30 @@ struct NativeGlassModifier<S: Shape>: ViewModifier {
 extension View {
     func nativeGlass<S: Shape>(in shape: S, interactive: Bool = false, tint: Color? = nil) -> some View {
         modifier(NativeGlassModifier(shape: shape, interactive: interactive, tint: tint))
+    }
+}
+
+/// 玻璃容器：iOS 26 用 GlassEffectContainer 包裹一组玻璃元素，
+/// 让相邻玻璃正确融合/折射；低版本原样透传。
+/// 注意：glassEffect 必须直接作用在内容上，容器与内容都不能有不透明背景垫底，
+/// 否则玻璃效果会被垫底填充吃掉（只剩一块实色）。
+struct GlassContainerModifier: ViewModifier {
+    var spacing: CGFloat = 12
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) {
+                content
+            }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func glassContainer(spacing: CGFloat = 12) -> some View {
+        modifier(GlassContainerModifier(spacing: spacing))
     }
 }
 

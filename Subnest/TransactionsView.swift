@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import UIKit
 
 struct AddTransactionRequest: Identifiable {
     var id = UUID()
@@ -14,6 +16,10 @@ struct TransactionsView: View {
     @State private var addRequest: AddTransactionRequest? = nil
     @State private var editing: TransactionRecord? = nil
     @State private var showingBudget = false
+    @State private var screenshotItem: PhotosPickerItem? = nil
+    @State private var ocrPrefill: TransactionPrefill? = nil
+    @State private var isRecognizing = false
+    @State private var ocrFailed = false
 
     private var range: (start: Date, end: Date) { DateUtil.monthRange(month) }
     private var monthRecords: [TransactionRecord] { store.transactionsInMonth(month) }
@@ -102,14 +108,52 @@ struct TransactionsView: View {
             BudgetEditView()
                 .environmentObject(store)
         }
+        .sheet(item: $ocrPrefill) { prefill in
+            TransactionEditView(record: nil, presetType: prefill.type, prefill: prefill)
+                .environmentObject(store)
+        }
+        .overlay {
+            if isRecognizing {
+                VStack(spacing: 12) {
+                    ProgressView()
+                    Text("正在识别截图…")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                .padding(24)
+                .nativeGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+        }
+        .alert("没识别出来", isPresented: $ocrFailed) {
+            Button("手动记一笔") {
+                addRequest = AddTransactionRequest(type: .expense)
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("这张截图里没找到金额和商户，换一张支付成功页的截图试试，或手动记一笔。")
+        }
+        .onChange(of: screenshotItem) { _, newItem in
+            guard let newItem = newItem else { return }
+            screenshotItem = nil
+            recognizeScreenshot(newItem)
+        }
     }
 
     // MARK: 顶部
 
     private var headerRow: some View {
-        HStack {
+        HStack(spacing: 12) {
             MonthSwitcher(month: $month, titleFont: .title)
             Spacer()
+            PhotosPicker(selection: $screenshotItem, matching: .images) {
+                Image(systemName: "camera.viewfinder")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(AppTheme.from(themeColor).color)
+                    .frame(width: 48, height: 48)
+                    .nativeGlass(in: Circle(), interactive: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("截图记账")
             CircleButton(systemName: "plus") {
                 addRequest = AddTransactionRequest(type: .expense)
             }
@@ -176,6 +220,26 @@ struct TransactionsView: View {
             .background(Capsule().fill(Palette.cardBackground))
         }
         .buttonStyle(.plain)
+    }
+
+    /// 截图记账：选图 → Vision OCR → 预填表单
+    private func recognizeScreenshot(_ item: PhotosPickerItem) {
+        isRecognizing = true
+        Task {
+            var prefill: TransactionPrefill? = nil
+            if let data = try? await item.loadTransferable(type: Data.self),
+               let image = UIImage(data: data) {
+                prefill = await ScreenshotRecognizer.recognize(image: image)
+            }
+            await MainActor.run {
+                isRecognizing = false
+                if let prefill = prefill {
+                    ocrPrefill = prefill
+                } else {
+                    ocrFailed = true
+                }
+            }
+        }
     }
 
     // MARK: 预算

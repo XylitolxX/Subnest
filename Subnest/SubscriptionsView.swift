@@ -8,6 +8,7 @@ struct SubscriptionsView: View {
     @State private var showingCardPicker = false
     @State private var sortAscending = true
     @AppStorage("nickname") private var nickname: String = ""
+    @AppStorage("signature") private var signature: String = ""
     @AppStorage("themeColor") private var themeColor: String = "purple"
 
     private var sortedSubscriptions: [Subscription] {
@@ -85,11 +86,19 @@ struct SubscriptionsView: View {
 
     private var headerRow: some View {
         HStack(alignment: .center, spacing: 12) {
-            Text("Hi, \(greetingName)!")
-                .font(.system(size: 34, weight: .bold))
-                .fontWeight(.bold)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Hi, \(greetingName)!")
+                    .font(.system(size: 34, weight: .bold))
+                    .fontWeight(.bold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if !signature.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text(signature)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+            }
             Spacer()
             Button(action: { showingProfile = true }) {
                 AvatarCircle(size: 48)
@@ -110,7 +119,7 @@ struct SubscriptionsView: View {
                 .font(.title2)
                 .fontWeight(.bold)
             Spacer()
-            Text("卡片数量 \(store.pinnedSubscriptions.count)/2")
+            Text("卡片数量 \(store.pinnedSubscriptions.count)/\(Store.maxPinned)")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
         }
@@ -182,7 +191,7 @@ struct SubscriptionsView: View {
 
                 Spacer(minLength: 96)
 
-                Text("最多展示 2 张卡片")
+                Text("最多展示 \(Store.maxPinned) 张卡片")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
@@ -198,7 +207,7 @@ struct SubscriptionsView: View {
                     .buttonStyle(.plain)
                 }
 
-                Text("最多展示 2 张卡片")
+                Text("最多展示 \(Store.maxPinned) 张卡片")
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .padding(.top, 4)
@@ -253,7 +262,7 @@ struct SubscriptionsView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
-                Text(Format.money(sub.amount))
+                Text(Format.money(sub.amount, currency: sub.currency))
                     .font(.title3)
                     .fontWeight(.bold)
                     .foregroundColor(.primary)
@@ -279,7 +288,7 @@ struct SubscriptionsView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Format.money(sub.amount))
+                Text(Format.money(sub.amount, currency: sub.currency))
                     .font(.body)
                     .fontWeight(.semibold)
                     .foregroundColor(.primary)
@@ -387,11 +396,11 @@ struct ChooseCardsView: View {
 
     private var subtitleRow: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("最多展示 2 张卡片")
+            Text("最多展示 \(Store.maxPinned) 张卡片")
                 .font(.title3)
                 .fontWeight(.bold)
             Spacer()
-            Text("已选 \(store.pinnedSubscriptions.count)/2")
+            Text("已选 \(store.pinnedSubscriptions.count)/\(Store.maxPinned)")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
         }
@@ -429,7 +438,7 @@ struct ChooseCardsView: View {
     }
 
     private func subscriptionRow(_ sub: Subscription) -> some View {
-        let full = !sub.isPinned && store.pinnedSubscriptions.count >= 2
+        let full = !sub.isPinned && store.pinnedSubscriptions.count >= Store.maxPinned
         return HStack(spacing: 14) {
             IconBadge(symbol: sub.symbol, colorName: sub.colorName, size: 52)
             VStack(alignment: .leading, spacing: 3) {

@@ -20,6 +20,10 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.xx.subnest
+            CFBundleURLSchemes:
+              - subnest
         CFBundleIcons:
           CFBundleAlternateIcons:
             ElegantNest:

@@ -2,8 +2,9 @@ import SwiftUI
 
 // MARK: - 底部 Dock 样式
 
-/// 底栏样式，存 @AppStorage("tabBarStyle")；质感统一走 nativeGlass
-/// （iOS 26 原生 glassEffect，低版本 Material 回退）
+/// 底栏样式，存 @AppStorage("tabBarStyle")。
+/// 原有样式直接用系统原生 TabView 底栏（见 ContentView，不走自绘 Dock）；
+/// 其余四种为自绘 Dock，质感走 nativeGlass（iOS 26 原生 glassEffect，低版本 Material 回退）
 enum DockStyle: String, CaseIterable, Identifiable {
     case original
     case split
@@ -45,6 +46,11 @@ struct GlassDock: View {
 
     @Namespace private var highlightNamespace
 
+    // 五种样式统一尺寸：与原生底栏约 64pt 内容高对齐，切换不跳动
+    private let dockHeight: CGFloat = 64
+    private let iconSize: CGFloat = 22
+    private let labelSize: CGFloat = 11
+
     var body: some View {
         Group {
             switch style {
@@ -60,6 +66,7 @@ struct GlassDock: View {
                 twinDock
             }
         }
+        .glassContainer(spacing: 10)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
     }
@@ -73,8 +80,9 @@ struct GlassDock: View {
                 dockItem(tab: tab, labelMode: labelMode, highlight: highlight, expand: true)
             }
         }
-        .padding(6)
-        .nativeGlass(in: Capsule())
+        .padding(.horizontal, 6)
+        .frame(height: dockHeight)
+        .nativeGlass(in: Capsule(), interactive: true)
     }
 
     /// 分体玻璃：左大胶囊（除设置外）+ 右独立圆形玻璃按钮（设置）
@@ -86,14 +94,12 @@ struct GlassDock: View {
             if let settingsTab = settingsTab {
                 Button(action: { select(settingsTab.tag) }) {
                     Image(systemName: settingsTab.symbol)
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: iconSize, weight: .semibold))
                         .foregroundColor(selection == settingsTab.tag ? .primary : .secondary)
-                        .frame(width: 58, height: 58)
-                        .background(
-                            Circle().fill(selection == settingsTab.tag
-                                          ? Color.primary.opacity(0.08) : Color.clear)
-                        )
-                        .nativeGlass(in: Circle(), interactive: true)
+                        .frame(width: dockHeight, height: dockHeight)
+                        .nativeGlass(in: Circle(), interactive: true,
+                                     tint: selection == settingsTab.tag
+                                         ? Color.primary.opacity(0.18) : nil)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(settingsTab.title)
@@ -108,15 +114,16 @@ struct GlassDock: View {
                 .fill(Color.primary.opacity(0.14))
                 .frame(height: 3)
                 .padding(.horizontal, 34)
-                .offset(y: showLabels ? 20 : 16)
+                .offset(y: showLabels ? 21 : 13)
             HStack(spacing: 2) {
                 ForEach(tabs) { tab in
                     trackItem(tab: tab)
                 }
             }
-            .padding(6)
+            .padding(.horizontal, 6)
         }
-        .nativeGlass(in: Capsule())
+        .frame(height: dockHeight)
+        .nativeGlass(in: Capsule(), interactive: true)
     }
 
     private func trackItem(tab: DockTab) -> some View {
@@ -124,10 +131,10 @@ struct GlassDock: View {
         return Button(action: { select(tab.tag) }) {
             VStack(spacing: 3) {
                 Image(systemName: tab.symbol)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.system(size: iconSize, weight: .semibold))
                 if showLabels {
                     Text(tab.title)
-                        .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                        .font(.system(size: labelSize, weight: selected ? .semibold : .regular))
                 }
                 ZStack {
                     if selected {
@@ -144,8 +151,7 @@ struct GlassDock: View {
                 .frame(height: 8)
             }
             .foregroundColor(selected ? .primary : .secondary)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -161,8 +167,9 @@ struct GlassDock: View {
                     dockItem(tab: tab, labelMode: .selectedOnly, highlight: true, expand: false)
                 }
             }
-            .padding(6)
-            .nativeGlass(in: Capsule())
+            .padding(.horizontal, 6)
+            .frame(height: dockHeight)
+            .nativeGlass(in: Capsule(), interactive: true)
             Spacer()
         }
     }
@@ -192,10 +199,10 @@ struct GlassDock: View {
             HStack(spacing: 6) {
                 VStack(spacing: 3) {
                     Image(systemName: tab.symbol)
-                        .font(.system(size: 21, weight: .semibold))
+                        .font(.system(size: iconSize, weight: .semibold))
                     if labelMode == .always && showLabels {
                         Text(tab.title)
-                            .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                            .font(.system(size: labelSize, weight: selected ? .semibold : .regular))
                     }
                 }
                 if labelMode == .selectedOnly && labelVisible {
@@ -205,12 +212,12 @@ struct GlassDock: View {
             }
             .foregroundColor(selected ? .primary : .secondary)
             .padding(.horizontal, expand ? 6 : 14)
-            .padding(.vertical, 8)
-            .frame(maxWidth: expand ? .infinity : nil)
+            .frame(maxWidth: expand ? .infinity : nil, maxHeight: .infinity)
             .background {
                 if highlight && selected {
                     Capsule()
                         .fill(Color.primary.opacity(0.08))
+                        .padding(.vertical, 6)
                         .matchedGeometryEffect(id: "dockHighlight", in: highlightNamespace)
                 }
             }
@@ -238,7 +245,7 @@ struct DockStylePickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("选一种底部 Dock 样式，点按立即生效。")
+                Text("选一种底部 Dock 样式，点按立即生效。原有样式是系统原生液态玻璃底栏，其余四种为玻璃悬浮 Dock。")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
 

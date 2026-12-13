@@ -69,7 +69,7 @@ struct BillView: View {
                 highlightRow
                 chartCard
                 distributionCard
-                Text("循环订阅按续费计划计入，买断仅在购买日期计入一次，未来日期标为预计；流水按消费日期计入。两者独立统计，不会自动合并或去重。退款会抵扣当月流水支出。")
+                Text("循环订阅按续费计划计入，买断仅在购买日期计入一次，未来日期标为预计；流水按消费日期计入。两者独立统计，不会自动合并或去重。退款会抵扣当月流水支出。外币订阅在汇总中按近似汇率折算人民币。")
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,7 +198,7 @@ struct BillView: View {
                     IconBadge(symbol: "rectangle.stack.fill", colorName: "theme", size: 32)
                 }
                 if let sub = store.mostExpensiveSubscription {
-                    Text(Format.money(sub.amount, hidden: hideAmounts))
+                    Text(Format.money(sub.amount, currency: sub.currency, hidden: hideAmounts))
                         .font(.title3)
                         .fontWeight(.bold)
                     Text(sub.name)

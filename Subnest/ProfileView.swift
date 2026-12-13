@@ -6,10 +6,12 @@ import UIKit
 struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("nickname") private var nickname: String = ""
+    @AppStorage("signature") private var signature: String = ""
     @AppStorage("avatarVersion") private var avatarVersion: Int = 0
     @AppStorage("themeColor") private var themeColor: String = "purple"
 
     @State private var draftNickname: String = ""
+    @State private var draftSignature: String = ""
     @State private var draftAvatar: UIImage? = nil
     @State private var avatarRemoved: Bool = false
     @State private var pickerItem: PhotosPickerItem? = nil
@@ -64,6 +66,29 @@ struct ProfileView: View {
                             .foregroundColor(.secondary)
                             .padding(.leading, 4)
                     }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("个性签名")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .padding(.leading, 4)
+                        HStack {
+                            TextField("一句话介绍自己（可选）", text: $draftSignature)
+                                .autocorrectionDisabled()
+                            if !draftSignature.isEmpty {
+                                Button(action: { draftSignature = "" }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundColor(Color(.systemGray3))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .cardStyle(padding: 16)
+                        Text("签名会显示在主页问候语下方和设置页，留空不显示。")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .padding(.leading, 4)
+                    }
                 }
                 .padding(16)
             }
@@ -81,6 +106,7 @@ struct ProfileView: View {
             }
             .onAppear {
                 draftNickname = nickname
+                draftSignature = signature
             }
             .onChange(of: pickerItem) { _, newItem in
                 guard let newItem = newItem else { return }
@@ -124,6 +150,7 @@ struct ProfileView: View {
 
     private func save() {
         nickname = draftNickname.trimmingCharacters(in: .whitespaces)
+        signature = draftSignature.trimmingCharacters(in: .whitespaces)
         if let draftAvatar = draftAvatar {
             AvatarStore.save(draftAvatar)
             avatarVersion += 1

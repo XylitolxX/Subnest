@@ -20,7 +20,7 @@ enum NotificationManager {
 
         let content = UNMutableNotificationContent()
         content.title = "订阅续费提醒"
-        content.body = "\(subscription.name) 将于 \(Format.date(renewal)) 续费 \(Format.money(subscription.amount))，记得确认是否继续。"
+        content.body = "\(subscription.name) 将于 \(Format.date(renewal)) 续费 \(Format.money(subscription.amount, currency: subscription.currency))，记得确认是否继续。"
         content.sound = .default
 
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
@@ -36,6 +36,9 @@ enum NotificationManager {
 // MARK: - 数据存储
 
 final class Store: ObservableObject {
+    /// 首页主要订阅卡片上限
+    static let maxPinned = 6
+
     @Published var subscriptions: [Subscription] = [] { didSet { save() } }
     @Published var transactions: [TransactionRecord] = [] { didSet { save() } }
     @Published var ledgers: [Ledger] = [] { didSet { save() } }
@@ -45,7 +48,7 @@ final class Store: ObservableObject {
 
     private var isLoading = true
 
-    private struct AppData: Codable {
+    struct AppData: Codable {
         var subscriptions: [Subscription]
         var transactions: [TransactionRecord]
         var ledgers: [Ledger]
@@ -143,7 +146,7 @@ final class Store: ObservableObject {
         guard let index = subscriptions.firstIndex(where: { $0.id == subscription.id }) else { return }
         if pinned && !subscriptions[index].isPinned {
             let pinnedCount = currentSubscriptions.filter { $0.isPinned }.count
-            guard pinnedCount < 2 else { return }
+            guard pinnedCount < Store.maxPinned else { return }
         }
         subscriptions[index].isPinned = pinned
     }
@@ -209,11 +212,50 @@ final class Store: ObservableObject {
         }
     }
 
+    /// 批量写入流水（账单导入用，一次赋值只触发一次保存）
+    func addTransactions(_ records: [TransactionRecord]) {
+        guard !records.isEmpty else { return }
+        transactions.append(contentsOf: records)
+    }
+
+    // MARK: 数据备份（导出 / 导入 JSON，替代 iCloud 同步）
+
+    func exportAppData() -> AppData {
+        AppData(
+            subscriptions: subscriptions,
+            transactions: transactions,
+            ledgers: ledgers,
+            budgets: budgets,
+            currentLedgerId: currentLedgerId
+        )
+    }
+
+    /// 用备份数据整体覆盖当前数据；账本为空视为无效备份，抛错不覆盖
+    func importAppData(_ data: AppData) throws {
+        guard !data.ledgers.isEmpty else {
+            throw NSError(domain: "SubnestBackup", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "备份文件里没有账本数据，已取消导入。"])
+        }
+        for sub in subscriptions {
+            NotificationManager.cancel(for: sub)
+        }
+        subscriptions = data.subscriptions
+        transactions = data.transactions
+        ledgers = data.ledgers
+        budgets = data.budgets
+        currentLedgerId = data.ledgers.contains(where: { $0.id == data.currentLedgerId })
+            ? data.currentLedgerId
+            : data.ledgers[0].id
+        for sub in subscriptions {
+            NotificationManager.schedule(for: sub)
+        }
+    }
+
     // MARK: 统计（当前账本）
 
-    /// 订阅支出：区间内续费计划金额之和
+    /// 订阅支出：区间内续费计划金额之和（外币按近似汇率折算人民币）
     func subscriptionExpense(from: Date, to: Date) -> Double {
-        currentSubscriptions.reduce(0) { $0 + $1.expense(from: from, to: to) }
+        currentSubscriptions.reduce(0) { $0 + $1.expenseInCNY(from: from, to: to) }
     }
 
     /// 流水支出：支出减退款（退款抵扣支出）
@@ -258,7 +300,7 @@ final class Store: ObservableObject {
     }
 
     var mostExpensiveSubscription: Subscription? {
-        currentSubscriptions.max(by: { $0.amount < $1.amount })
+        currentSubscriptions.max(by: { $0.amountInCNY < $1.amountInCNY })
     }
 
     func mostExpensiveTransaction(inMonth month: Date) -> TransactionRecord? {
@@ -272,7 +314,7 @@ final class Store: ObservableObject {
         let range = DateUtil.monthRange(month)
         var items: [(name: String, amount: Double)] = []
         for sub in currentSubscriptions {
-            let value = sub.expense(from: range.start, to: range.end)
+            let value = sub.expenseInCNY(from: range.start, to: range.end)
             if value > 0 {
                 items.append((name: sub.name, amount: value))
             }

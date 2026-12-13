@@ -14,14 +14,15 @@ struct TransactionEditView: View {
     @State private var note: String
     @State private var direction: TransferDirection
 
-    init(record: TransactionRecord?, presetType: TxType = .expense) {
+    init(record: TransactionRecord?, presetType: TxType = .expense, prefill: TransactionPrefill? = nil) {
         self.existing = record
-        _type = State(initialValue: record?.type ?? presetType)
-        _amountText = State(initialValue: record.map { amountString($0.amount) } ?? "")
+        _type = State(initialValue: record?.type ?? prefill?.type ?? presetType)
+        _amountText = State(initialValue: record.map { amountString($0.amount) }
+            ?? prefill?.amount.map { amountString($0) } ?? "")
         _date = State(initialValue: record?.date ?? Date())
         _category = State(initialValue: record?.category ?? "")
         _customCategory = State(initialValue: "")
-        _note = State(initialValue: record?.note ?? "")
+        _note = State(initialValue: record?.note ?? prefill?.note ?? "")
         _direction = State(initialValue: record?.transferDirection ?? .transferOut)
     }
 

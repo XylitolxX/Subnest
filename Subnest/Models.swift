@@ -52,6 +52,69 @@ enum TransferDirection: String, Codable, CaseIterable, Identifiable {
     var label: String { rawValue }
 }
 
+// MARK: - 币种
+
+/// 订阅币种；汇率是写死的近似值，只用于账单汇总折算人民币，不联网更新
+enum Currency: String, Codable, CaseIterable, Identifiable {
+    case cny = "CNY"
+    case usd = "USD"
+    case hkd = "HKD"
+    case jpy = "JPY"
+    case eur = "EUR"
+    case gbp = "GBP"
+    case krw = "KRW"
+    case twd = "TWD"
+
+    var id: String { rawValue }
+    var code: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .cny: return "人民币"
+        case .usd: return "美元"
+        case .hkd: return "港币"
+        case .jpy: return "日元"
+        case .eur: return "欧元"
+        case .gbp: return "英镑"
+        case .krw: return "韩元"
+        case .twd: return "台币"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .cny: return "¥"
+        case .usd: return "$"
+        case .hkd: return "HK$"
+        case .jpy: return "¥"
+        case .eur: return "€"
+        case .gbp: return "£"
+        case .krw: return "₩"
+        case .twd: return "NT$"
+        }
+    }
+
+    /// 1 单位该币种约合多少人民币（近似汇率，写死常量）
+    var rateToCNY: Double {
+        switch self {
+        case .cny: return 1
+        case .usd: return 7.20
+        case .hkd: return 0.92
+        case .jpy: return 0.047
+        case .eur: return 7.80
+        case .gbp: return 9.10
+        case .krw: return 0.0052
+        case .twd: return 0.22
+        }
+    }
+
+    var pickerLabel: String { "\(code) \(label) \(symbol)" }
+
+    static func from(_ code: String) -> Currency {
+        Currency(rawValue: code.uppercased()) ?? .cny
+    }
+}
+
 // MARK: - 数据模型
 
 struct Subscription: Identifiable, Codable, Equatable {
@@ -68,15 +131,21 @@ struct Subscription: Identifiable, Codable, Equatable {
     var ledgerId: UUID
     var reminderDays: Int = 1
     var category: String = ""
+    /// 币种代码（CNY/USD/...），v4 新增，旧存档缺失时默认 CNY
+    var currency: String = "CNY"
+
+    var currencyInfo: Currency { Currency.from(currency) }
+    /// 金额折算人民币（近似汇率），账单汇总用
+    var amountInCNY: Double { amount * currencyInfo.rateToCNY }
 }
 
 extension Subscription {
     enum CodingKeys: String, CodingKey {
         case id, name, amount, cycle, nextRenewalDate, purchaseDate
-        case note, symbol, colorName, isPinned, ledgerId, reminderDays, category
+        case note, symbol, colorName, isPinned, ledgerId, reminderDays, category, currency
     }
 
-    /// 兼容 v1 存档：category 是后加字段，缺失时给空字符串而不是解码失败
+    /// 兼容旧存档：category（v2）、currency（v4）是后加字段，缺失时给默认值而不是解码失败
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -92,6 +161,7 @@ extension Subscription {
         ledgerId = try container.decode(UUID.self, forKey: .ledgerId)
         reminderDays = try container.decodeIfPresent(Int.self, forKey: .reminderDays) ?? 1
         category = try container.decodeIfPresent(String.self, forKey: .category) ?? ""
+        currency = try container.decodeIfPresent(String.self, forKey: .currency) ?? "CNY"
     }
 }
 
@@ -218,8 +288,21 @@ extension Subscription {
         return result
     }
 
-    /// 在 [from, to) 区间内的订阅支出总额
+    /// 在 [from, to) 区间内的订阅支出总额（原币种）
     func expense(from: Date, to: Date) -> Double {
         Double(occurrences(from: from, to: to).count) * amount
     }
+
+    /// 在 [from, to) 区间内的订阅支出总额（折算人民币，账单汇总用）
+    func expenseInCNY(from: Date, to: Date) -> Double {
+        expense(from: from, to: to) * currencyInfo.rateToCNY
+    }
+}
+
+/// 截图识别 / URL Scheme 预填流水表单的内容
+struct TransactionPrefill: Identifiable {
+    var id = UUID()
+    var type: TxType = .expense
+    var amount: Double? = nil
+    var note: String = ""
 }

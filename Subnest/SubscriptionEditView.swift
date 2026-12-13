@@ -23,6 +23,7 @@ struct SubscriptionEditView: View {
     @State private var isPinned: Bool
     @State private var reminderDays: Int
     @State private var category: String
+    @State private var currency: String
 
     private let symbols = [
         "creditcard.fill", "play.tv.fill", "music.note", "film.fill",
@@ -50,6 +51,7 @@ struct SubscriptionEditView: View {
         _isPinned = State(initialValue: subscription?.isPinned ?? false)
         _reminderDays = State(initialValue: subscription?.reminderDays ?? 1)
         _category = State(initialValue: subscription?.category ?? prefill?.category ?? "")
+        _currency = State(initialValue: subscription?.currency ?? "CNY")
     }
 
     private var canSave: Bool {
@@ -58,7 +60,7 @@ struct SubscriptionEditView: View {
 
     private var pinnedFull: Bool {
         let others = store.currentSubscriptions.filter { $0.isPinned && $0.id != existing?.id }.count
-        return others >= 2
+        return others >= Store.maxPinned
     }
 
     var body: some View {
@@ -66,10 +68,15 @@ struct SubscriptionEditView: View {
             Form {
                 Section("基本信息") {
                     TextField("订阅名称，如 iCloud+", text: $name)
+                    Picker("币种", selection: $currency) {
+                        ForEach(Currency.allCases) { item in
+                            Text(item.pickerLabel).tag(item.code)
+                        }
+                    }
                     HStack {
                         Text("金额")
                         Spacer()
-                        Text("¥")
+                        Text(Currency.from(currency).symbol)
                             .foregroundColor(.secondary)
                         TextField("0.00", text: $amountText)
                             .keyboardType(.decimalPad)
@@ -144,7 +151,7 @@ struct SubscriptionEditView: View {
                     TextField("备注（可选）", text: $note)
                 } footer: {
                     if pinnedFull && !isPinned {
-                        Text("置顶已满 2 份，先取消一份再设置。")
+                        Text("置顶已满 \(Store.maxPinned) 份，先取消一份再设置。")
                     } else if cycle != .buyout {
                         Text("提醒会在续费日当天或提前天数的上午 9 点通过本地通知发出。")
                     }
@@ -196,6 +203,7 @@ struct SubscriptionEditView: View {
         sub.isPinned = isPinned && !pinnedFull ? true : (existing?.isPinned == true && isPinned)
         sub.reminderDays = reminderDays
         sub.category = category.trimmingCharacters(in: .whitespaces)
+        sub.currency = currency
         store.upsertSubscription(sub)
         onSave?()
         dismiss()
