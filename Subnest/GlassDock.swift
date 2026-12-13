@@ -86,7 +86,8 @@ struct GlassDock: View {
         }
         .padding(.horizontal, 6)
         .frame(height: dockHeight)
-        .nativeGlass(in: Capsule(), interactive: true)
+        .nativeGlass(in: Capsule(), interactive: true,
+                         shadowOpacity: 0.18, shadowRadius: 18, shadowY: 8)
     }
 
     /// 分体玻璃：左大胶囊（除设置外）+ 右独立圆形玻璃按钮（设置）
@@ -104,7 +105,8 @@ struct GlassDock: View {
                         .frame(width: dockHeight, height: dockHeight)
                         .nativeGlass(in: Circle(), interactive: true,
                                      tint: selection == settingsTab.tag
-                                         ? Color.primary.opacity(0.18) : nil)
+                                         ? Color.primary.opacity(0.18) : nil,
+                                     shadowOpacity: 0.18, shadowRadius: 18, shadowY: 8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(settingsTab.title)
@@ -128,7 +130,8 @@ struct GlassDock: View {
             .padding(.horizontal, 6)
         }
         .frame(height: dockHeight)
-        .nativeGlass(in: Capsule(), interactive: true)
+        .nativeGlass(in: Capsule(), interactive: true,
+                         shadowOpacity: 0.18, shadowRadius: 18, shadowY: 8)
     }
 
     private func trackItem(tab: DockTab) -> some View {
@@ -175,7 +178,8 @@ struct GlassDock: View {
             }
             .padding(.horizontal, 6)
             .frame(height: dockHeight)
-            .nativeGlass(in: Capsule(), interactive: true)
+            .nativeGlass(in: Capsule(), interactive: true,
+                         shadowOpacity: 0.18, shadowRadius: 18, shadowY: 8)
             Spacer()
         }
     }
@@ -223,7 +227,7 @@ struct GlassDock: View {
             .background {
                 if highlight && selected {
                     Capsule()
-                        .fill(Color.primary.opacity(0.08))
+                        .fill(Color.primary.opacity(0.12))
                         .padding(.vertical, 6)
                         .matchedGeometryEffect(id: "dockHighlight", in: highlightNamespace)
                 }
@@ -255,7 +259,7 @@ struct DockStylePickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("选一种底部 Dock 样式，点按立即生效。原有样式是系统原生液态玻璃底栏，其余四种为玻璃悬浮 Dock。")
+                Text("选一种底部 Dock 样式，点按立即生效。原有样式是系统原生液态玻璃底栏，其余四种为原生液态玻璃悬浮 Dock。")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
 
@@ -311,80 +315,81 @@ struct DockStylePickerView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: 缩略预览（圆点 + 胶囊自绘）
+    // MARK: 缩略预览（迷你玻璃 Dock：nativeGlass 容器 + 圆点，预览本身带液态玻璃感）
 
     @ViewBuilder
     private func preview(for style: DockStyle) -> some View {
-        switch style {
-        case .original:
-            previewCapsule(dots: 4, highlightedFirst: true)
-        case .split:
-            HStack(spacing: 8) {
-                previewCapsule(dots: 3, highlightedFirst: true)
-                Circle()
-                    .fill(Color(.systemGray5))
-                    .frame(width: 40, height: 40)
-                    .overlay(Circle().fill(Color.secondary).frame(width: 9, height: 9))
-            }
-        case .track:
-            ZStack {
-                Capsule()
-                    .fill(Color(.systemGray5))
-                Capsule()
-                    .fill(Color.primary.opacity(0.16))
-                    .frame(height: 3)
-                    .padding(.horizontal, 22)
-                    .offset(y: 10)
-                HStack {
-                    ForEach(0..<4, id: \.self) { index in
-                        VStack(spacing: 5) {
-                            Circle()
-                                .fill(index == 0 ? Color.primary : Color.secondary)
-                                .frame(width: 10, height: 10)
-                            Circle()
-                                .fill(index == 0 ? Color.primary : Color.clear)
-                                .frame(width: 5, height: 5)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(.horizontal, 8)
-            }
-        case .capsule:
-            HStack {
-                Spacer()
+        Group {
+            switch style {
+            case .original:
                 previewCapsule(dots: 4, highlightedFirst: true)
-                    .frame(width: 118)
-                Spacer()
-            }
-        case .twin:
-            HStack(spacing: 8) {
-                previewCapsule(dots: 2, highlightedFirst: true)
-                previewCapsule(dots: 2, highlightedFirst: false)
+            case .split:
+                HStack(spacing: 8) {
+                    previewCapsule(dots: 3, highlightedFirst: true)
+                    Circle()
+                        .fill(Color.secondary)
+                        .frame(width: 9, height: 9)
+                        .frame(width: 40, height: 40)
+                        .nativeGlass(in: Circle())
+                }
+            case .track:
+                ZStack {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.16))
+                        .frame(height: 3)
+                        .padding(.horizontal, 22)
+                        .offset(y: 10)
+                    HStack {
+                        ForEach(0..<4, id: \.self) { index in
+                            VStack(spacing: 5) {
+                                Circle()
+                                    .fill(index == 0 ? Color.primary : Color.secondary)
+                                    .frame(width: 10, height: 10)
+                                Circle()
+                                    .fill(index == 0 ? Color.primary : Color.clear)
+                                    .frame(width: 5, height: 5)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                }
+                .frame(height: 42)
+                .nativeGlass(in: Capsule())
+            case .capsule:
+                HStack {
+                    Spacer()
+                    previewCapsule(dots: 4, highlightedFirst: true)
+                        .frame(width: 118)
+                    Spacer()
+                }
+            case .twin:
+                HStack(spacing: 8) {
+                    previewCapsule(dots: 2, highlightedFirst: true)
+                    previewCapsule(dots: 2, highlightedFirst: false)
+                }
             }
         }
+        .glassContainer(spacing: 8)
     }
 
     private func previewCapsule(dots: Int, highlightedFirst: Bool) -> some View {
-        ZStack {
-            Capsule()
-                .fill(Color(.systemGray5))
-            HStack(spacing: 2) {
-                ForEach(0..<dots, id: \.self) { index in
-                    ZStack {
-                        if highlightedFirst && index == 0 {
-                            Capsule()
-                                .fill(Color.primary.opacity(0.10))
-                        }
-                        Circle()
-                            .fill(highlightedFirst && index == 0 ? Color.primary : Color.secondary)
-                            .frame(width: 10, height: 10)
+        HStack(spacing: 2) {
+            ForEach(0..<dots, id: \.self) { index in
+                ZStack {
+                    if highlightedFirst && index == 0 {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.12))
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 32)
+                    Circle()
+                        .fill(highlightedFirst && index == 0 ? Color.primary : Color.secondary)
+                        .frame(width: 10, height: 10)
                 }
+                .frame(maxWidth: .infinity)
+                .frame(height: 32)
             }
-            .padding(5)
         }
+        .padding(5)
+        .nativeGlass(in: Capsule())
     }
 }
