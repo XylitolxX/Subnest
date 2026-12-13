@@ -22,6 +22,7 @@ struct ProfileView: View {
                 VStack(spacing: 22) {
                     avatarPreview
                         .padding(.top, 16)
+                        .entrance(0)
 
                     PhotosPicker(selection: $pickerItem, matching: .images) {
                         Text("更换头像")
@@ -32,7 +33,7 @@ struct ProfileView: View {
                             .padding(.vertical, 10)
                             .nativeGlass(in: Capsule(), interactive: true)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle())
 
                     if draftAvatar != nil || (!avatarRemoved && AvatarStore.load() != nil) {
                         Button(role: .destructive) {

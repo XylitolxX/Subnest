@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import UserNotifications
 
 // MARK: - 本地通知
@@ -128,10 +129,12 @@ final class Store: ObservableObject {
     // MARK: 订阅增删改
 
     func upsertSubscription(_ subscription: Subscription) {
-        if let index = subscriptions.firstIndex(where: { $0.id == subscription.id }) {
-            subscriptions[index] = subscription
-        } else {
-            subscriptions.append(subscription)
+        withMotionAnimation {
+            if let index = subscriptions.firstIndex(where: { $0.id == subscription.id }) {
+                subscriptions[index] = subscription
+            } else {
+                subscriptions.append(subscription)
+            }
         }
         NotificationManager.requestAuthorization()
         NotificationManager.schedule(for: subscription)
@@ -139,7 +142,9 @@ final class Store: ObservableObject {
 
     func deleteSubscription(_ subscription: Subscription) {
         NotificationManager.cancel(for: subscription)
-        subscriptions.removeAll { $0.id == subscription.id }
+        withMotionAnimation {
+            subscriptions.removeAll { $0.id == subscription.id }
+        }
     }
 
     func setPinned(_ subscription: Subscription, pinned: Bool) {
@@ -148,21 +153,27 @@ final class Store: ObservableObject {
             let pinnedCount = currentSubscriptions.filter { $0.isPinned }.count
             guard pinnedCount < Store.maxPinned else { return }
         }
-        subscriptions[index].isPinned = pinned
+        withMotionAnimation(Motion.snappy) {
+            subscriptions[index].isPinned = pinned
+        }
     }
 
     // MARK: 流水增删改
 
     func upsertTransaction(_ record: TransactionRecord) {
-        if let index = transactions.firstIndex(where: { $0.id == record.id }) {
-            transactions[index] = record
-        } else {
-            transactions.append(record)
+        withMotionAnimation {
+            if let index = transactions.firstIndex(where: { $0.id == record.id }) {
+                transactions[index] = record
+            } else {
+                transactions.append(record)
+            }
         }
     }
 
     func deleteTransaction(_ record: TransactionRecord) {
-        transactions.removeAll { $0.id == record.id }
+        withMotionAnimation {
+            transactions.removeAll { $0.id == record.id }
+        }
     }
 
     // MARK: 账本
@@ -215,7 +226,9 @@ final class Store: ObservableObject {
     /// 批量写入流水（账单导入用，一次赋值只触发一次保存）
     func addTransactions(_ records: [TransactionRecord]) {
         guard !records.isEmpty else { return }
-        transactions.append(contentsOf: records)
+        withMotionAnimation {
+            transactions.append(contentsOf: records)
+        }
     }
 
     // MARK: 数据备份（导出 / 导入 JSON，替代 iCloud 同步）

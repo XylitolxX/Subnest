@@ -23,29 +23,37 @@ struct SubscriptionsView: View {
     var body: some View {
         List {
             headerRow
+                .entrance(0)
                 .plainRow()
 
             pinnedHeaderRow
+                .entrance(1)
                 .plainRow()
 
             pinnedSection
+                .entrance(2)
                 .plainRow()
 
             allHeaderRow
+                .entrance(3)
                 .plainRow()
 
             if sortedSubscriptions.isEmpty {
                 Button(action: { showingLibrary = true }) {
                     EmptyCard(title: "暂无订阅记录", subtitle: "轻点添加第一份订阅")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(scale: 0.98))
+                .entrance(4)
+                .transition(.opacity)
                 .plainRow()
             } else {
-                ForEach(sortedSubscriptions) { sub in
+                ForEach(Array(sortedSubscriptions.enumerated()), id: \.element.id) { index, sub in
                     Button(action: { editing = sub }) {
                         subscriptionRow(sub)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .entrance(4 + index)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                     .plainRow()
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
@@ -104,7 +112,7 @@ struct SubscriptionsView: View {
                 AvatarCircle(size: 48)
                     .nativeGlass(in: Circle(), interactive: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("个人信息")
             CircleButton(systemName: "plus") {
                 showingLibrary = true
@@ -122,6 +130,9 @@ struct SubscriptionsView: View {
             Text("卡片数量 \(store.pinnedSubscriptions.count)/\(Store.maxPinned)")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
+                .contentTransition(.numericText(value: Double(store.pinnedSubscriptions.count)))
+                .animation(Motion.enabled ? Motion.snappy : nil,
+                           value: store.pinnedSubscriptions.count)
         }
         .padding(.top, 10)
     }
@@ -132,7 +143,9 @@ struct SubscriptionsView: View {
                 .font(.title2)
                 .fontWeight(.bold)
             Spacer()
-            Button(action: { sortAscending.toggle() }) {
+            Button(action: {
+                withMotionAnimation(Motion.snappy) { sortAscending.toggle() }
+            }) {
                 HStack(spacing: 4) {
                     Text("续费日期")
                     Image(systemName: "arrow.up.arrow.down")
@@ -142,7 +155,7 @@ struct SubscriptionsView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle(scale: 0.94))
         }
         .padding(.top, 14)
     }
@@ -158,6 +171,8 @@ struct SubscriptionsView: View {
                 .offset(x: -18, y: 26)
         }
         .padding(.bottom, 34)
+        .animation(Motion.enabled ? Motion.spring : nil,
+                   value: store.pinnedSubscriptions.count)
     }
 
     @ViewBuilder
@@ -187,7 +202,7 @@ struct SubscriptionsView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(scale: 0.98))
 
                 Spacer(minLength: 96)
 
@@ -204,7 +219,8 @@ struct SubscriptionsView: View {
                     Button(action: { editing = sub }) {
                         pinnedRow(sub)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
                 Text("最多展示 \(Store.maxPinned) 张卡片")
@@ -235,7 +251,7 @@ struct SubscriptionsView: View {
             .padding(.vertical, 8)
             .nativeGlass(in: Capsule(), interactive: true, tint: .black)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 
     private func pinnedRow(_ sub: Subscription) -> some View {
@@ -266,6 +282,7 @@ struct SubscriptionsView: View {
                     .font(.title3)
                     .fontWeight(.bold)
                     .foregroundColor(.primary)
+                    .numericRoll(sub.amount)
                 Text(sub.cycle.shortLabel)
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -368,7 +385,7 @@ struct ChooseCardsView: View {
                         .padding(.vertical, 9)
                         .nativeGlass(in: Capsule(), interactive: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 Spacer()
             }
         }
@@ -403,6 +420,9 @@ struct ChooseCardsView: View {
             Text("已选 \(store.pinnedSubscriptions.count)/\(Store.maxPinned)")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
+                .contentTransition(.numericText(value: Double(store.pinnedSubscriptions.count)))
+                .animation(Motion.enabled ? Motion.snappy : nil,
+                           value: store.pinnedSubscriptions.count)
         }
         .padding(.top, 2)
     }
@@ -435,6 +455,7 @@ struct ChooseCardsView: View {
             }
         }
         .cardStyle(padding: 18)
+        .animation(Motion.enabled ? Motion.snappy : nil, value: searchText)
     }
 
     private func subscriptionRow(_ sub: Subscription) -> some View {
@@ -456,6 +477,8 @@ struct ChooseCardsView: View {
                     if sub.isPinned {
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))
+                            .symbolEffect(.bounce, value: sub.isPinned)
+                            .transition(.scale.combined(with: .opacity))
                     }
                     Text(sub.isPinned ? "已选" : "选择")
                         .font(.subheadline)
@@ -467,11 +490,13 @@ struct ChooseCardsView: View {
                 .nativeGlass(in: Capsule(), interactive: true,
                              tint: sub.isPinned ? AppTheme.from(themeColor).color : nil)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
             .disabled(full)
         }
         .padding(.vertical, 12)
         .opacity(full ? 0.4 : 1)
+        .animation(Motion.enabled ? Motion.snappy : nil, value: full)
+        .transition(.opacity)
     }
 
     private func rowSubtitle(_ sub: Subscription) -> String {
@@ -503,7 +528,7 @@ struct ChooseCardsView: View {
                     .nativeGlass(in: Capsule(), interactive: true,
                                  tint: AppTheme.from(themeColor).color)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
             .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
@@ -512,8 +537,6 @@ struct ChooseCardsView: View {
     }
 
     private func toggle(_ sub: Subscription) {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            store.setPinned(sub, pinned: !sub.isPinned)
-        }
+        store.setPinned(sub, pinned: !sub.isPinned)
     }
 }

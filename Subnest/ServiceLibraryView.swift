@@ -126,6 +126,7 @@ struct ServiceLibraryView: View {
     @State private var selectedCategory: String = "全部"
     @State private var editingPreset: ServicePreset? = nil
     @State private var showingCustom = false
+    @Namespace private var chipNamespace
 
     private var filteredPresets: [ServicePreset] {
         ServiceLibrary.presets.filter { preset in
@@ -141,13 +142,18 @@ struct ServiceLibraryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                        .entrance(0)
                     searchField
+                        .entrance(1)
                     Text("让消费，都心中有数。")
                         .font(.title)
                         .fontWeight(.bold)
                         .padding(.top, 2)
+                        .entrance(2)
                     categoryBar
+                        .entrance(3)
                     serviceCard
+                        .entrance(4)
                 }
                 .padding(16)
                 .padding(.bottom, 24)
@@ -184,7 +190,7 @@ struct ServiceLibraryView: View {
                         .padding(.vertical, 9)
                         .nativeGlass(in: Capsule(), interactive: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 Spacer()
             }
         }
@@ -229,7 +235,9 @@ struct ServiceLibraryView: View {
 
     private func categoryChip(_ category: ServiceCategory) -> some View {
         let selected = selectedCategory == category.name
-        return Button(action: { selectedCategory = category.name }) {
+        return Button(action: {
+            withMotionAnimation(Motion.snappy) { selectedCategory = category.name }
+        }) {
             HStack(spacing: 7) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -246,12 +254,15 @@ struct ServiceLibraryView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(
-                Capsule().fill(selected ? Palette.cardBackground : Color.clear)
-                    .shadow(color: Color.black.opacity(selected ? 0.10 : 0), radius: 6, x: 0, y: 2)
-            )
+            .background {
+                if selected {
+                    Capsule().fill(Palette.cardBackground)
+                        .shadow(color: Color.black.opacity(0.10), radius: 6, x: 0, y: 2)
+                        .matchedGeometryEffect(id: "categoryChip", in: chipNamespace)
+                }
+            }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(scale: 0.95))
     }
 
     // MARK: 服务列表
@@ -311,9 +322,11 @@ struct ServiceLibraryView: View {
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle(scale: 0.98))
         }
         .cardStyle(padding: 18)
+        .animation(Motion.enabled ? Motion.snappy : nil, value: searchText)
+        .animation(Motion.enabled ? Motion.snappy : nil, value: selectedCategory)
     }
 
     private func serviceRow(_ preset: ServicePreset) -> some View {
@@ -348,8 +361,9 @@ struct ServiceLibraryView: View {
                     .padding(.vertical, 8)
                     .nativeGlass(in: Capsule(), interactive: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
         }
         .padding(.vertical, 12)
+        .transition(.opacity)
     }
 }

@@ -30,17 +30,21 @@ struct TransactionsView: View {
     var body: some View {
         List {
             headerRow
+                .entrance(0)
                 .plainRow()
 
             summaryRow
+                .entrance(1)
                 .plainRow()
 
             if budgetEnabled {
                 budgetCard
+                    .entrance(2)
                     .plainRow()
             }
 
             balanceRow
+                .entrance(3)
                 .plainRow()
 
             HStack {
@@ -51,7 +55,10 @@ struct TransactionsView: View {
                 Text("全部 \(monthRecords.count) 笔")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
+                    .contentTransition(.numericText(value: Double(monthRecords.count)))
+                    .animation(Motion.enabled ? Motion.snappy : nil, value: monthRecords.count)
             }
+            .entrance(4)
             .plainRow()
 
             if monthRecords.isEmpty {
@@ -75,13 +82,17 @@ struct TransactionsView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .cardStyle(padding: 24)
+                .entrance(5)
+                .transition(.opacity)
                 .plainRow()
             } else {
-                ForEach(monthRecords) { record in
+                ForEach(Array(monthRecords.enumerated()), id: \.element.id) { index, record in
                     Button(action: { editing = record }) {
                         transactionRow(record)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .entrance(5 + index)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                     .plainRow()
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
@@ -95,6 +106,7 @@ struct TransactionsView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .animation(Motion.enabled ? Motion.spring : nil, value: month)
         .pageBackground()
         .sheet(item: $addRequest) { request in
             TransactionEditView(record: nil, presetType: request.type)
@@ -152,7 +164,7 @@ struct TransactionsView: View {
                     .frame(width: 48, height: 48)
                     .nativeGlass(in: Circle(), interactive: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("截图记账")
             CircleButton(systemName: "plus") {
                 addRequest = AddTransactionRequest(type: .expense)
@@ -166,12 +178,12 @@ struct TransactionsView: View {
             Button(action: { addRequest = AddTransactionRequest(type: .income) }) {
                 summaryCard(symbol: "arrow.down.left", color: .green, title: "收入", amount: incomeTotal)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle(scale: 0.97))
 
             Button(action: { addRequest = AddTransactionRequest(type: .expense) }) {
                 summaryCard(symbol: "arrow.up.right", color: .orange, title: "支出", amount: expenseTotal)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle(scale: 0.97))
 
             VStack(spacing: 12) {
                 capsuleAction(title: "转账", symbol: "arrow.left.arrow.right", color: .primary) {
@@ -201,6 +213,7 @@ struct TransactionsView: View {
                 Text(Format.money(amount))
                     .font(.headline)
                     .foregroundColor(.primary)
+                    .numericRoll(amount)
             }
         }
         .cardStyle(padding: 16)
@@ -219,7 +232,7 @@ struct TransactionsView: View {
             .padding(.vertical, 14)
             .background(Capsule().fill(Palette.cardBackground))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 
     /// 截图记账：选图 → Vision OCR → 预填表单
@@ -260,7 +273,7 @@ struct TransactionsView: View {
                     .font(.subheadline)
                     .foregroundColor(AppTheme.from(themeColor).color)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(scale: 0.94))
             }
 
             if budget > 0 {
@@ -271,17 +284,20 @@ struct TransactionsView: View {
                         .font(.title3)
                         .fontWeight(.bold)
                         .foregroundColor(remaining >= 0 ? .primary : .red)
+                        .numericRoll(remaining)
                     Spacer()
                     Text("剩余 \(Format.money(remaining))")
                         .font(.footnote)
                         .foregroundColor(.secondary)
+                        .numericRoll(remaining)
                 }
-                ProgressView(value: min(used / budget, 1))
-                    .tint(used > budget ? .red : AppTheme.from(themeColor).color)
+                budgetProgressBar(used: used, budget: budget)
                 HStack {
                     Text("已用 \(Format.money(used))")
+                        .numericRoll(used)
                     Spacer()
                     Text("预算 \(Format.money(budget))")
+                        .numericRoll(budget)
                 }
                 .font(.footnote)
                 .foregroundColor(.secondary)
@@ -295,7 +311,7 @@ struct TransactionsView: View {
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
-                ProgressView(value: 0)
+                budgetProgressBar(used: 0, budget: 1)
                 HStack {
                     Text("已用 —")
                     Spacer()
@@ -306,6 +322,23 @@ struct TransactionsView: View {
             }
         }
         .cardStyle()
+    }
+
+    /// 预算进度条：宽度 spring 动画，超支时平滑变红
+    private func budgetProgressBar(used: Double, budget: Double) -> some View {
+        let fraction = budget > 0 ? min(max(used / budget, 0), 1) : 0
+        let overBudget = used > budget
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color(.systemGray5))
+                Capsule()
+                    .fill(overBudget ? Color.red : AppTheme.from(themeColor).color)
+                    .frame(width: geo.size.width * CGFloat(fraction))
+            }
+        }
+        .frame(height: 8)
+        .animation(Motion.enabled ? Motion.spring : nil, value: fraction)
+        .animation(Motion.enabled ? .easeInOut(duration: 0.3) : nil, value: overBudget)
     }
 
     // MARK: 本月收支 / 转账
@@ -319,6 +352,7 @@ struct TransactionsView: View {
                 Text(Format.money(incomeTotal - expenseTotal))
                     .font(.title3)
                     .fontWeight(.bold)
+                    .numericRoll(incomeTotal - expenseTotal)
                 Text("收入减支出")
                     .font(.footnote)
                     .foregroundColor(.secondary)
@@ -335,6 +369,7 @@ struct TransactionsView: View {
                     Spacer()
                     Text(Format.money(store.transferTotal(direction: .transferIn, from: range.start, to: range.end)))
                         .fontWeight(.semibold)
+                        .numericRoll(store.transferTotal(direction: .transferIn, from: range.start, to: range.end))
                 }
                 .font(.subheadline)
                 HStack {
@@ -343,6 +378,7 @@ struct TransactionsView: View {
                     Spacer()
                     Text(Format.money(store.transferTotal(direction: .transferOut, from: range.start, to: range.end)))
                         .fontWeight(.semibold)
+                        .numericRoll(store.transferTotal(direction: .transferOut, from: range.start, to: range.end))
                 }
                 .font(.subheadline)
             }

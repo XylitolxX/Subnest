@@ -45,6 +45,8 @@ struct GlassDock: View {
     var showLabels: Bool
 
     @Namespace private var highlightNamespace
+    /// 每个页签的弹跳计数：只有被点的图标计数变化，symbolEffect 只弹它一个
+    @State private var bounceCounts: [Int: Int] = [:]
 
     // 五种样式统一尺寸：与原生底栏约 64pt 内容高对齐，切换不跳动
     private let dockHeight: CGFloat = 64
@@ -69,6 +71,8 @@ struct GlassDock: View {
         .glassContainer(spacing: 10)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
+        .animation(Motion.enabled ? Motion.spring : nil, value: style)
+        .animation(Motion.enabled ? Motion.snappy : nil, value: showLabels)
     }
 
     // MARK: 五种样式
@@ -95,6 +99,7 @@ struct GlassDock: View {
                 Button(action: { select(settingsTab.tag) }) {
                     Image(systemName: settingsTab.symbol)
                         .font(.system(size: iconSize, weight: .semibold))
+                        .symbolEffect(.bounce, value: bounceCounts[settingsTab.tag] ?? 0)
                         .foregroundColor(selection == settingsTab.tag ? .primary : .secondary)
                         .frame(width: dockHeight, height: dockHeight)
                         .nativeGlass(in: Circle(), interactive: true,
@@ -132,6 +137,7 @@ struct GlassDock: View {
             VStack(spacing: 3) {
                 Image(systemName: tab.symbol)
                     .font(.system(size: iconSize, weight: .semibold))
+                    .symbolEffect(.bounce, value: bounceCounts[tab.tag] ?? 0)
                 if showLabels {
                     Text(tab.title)
                         .font(.system(size: labelSize, weight: selected ? .semibold : .regular))
@@ -200,6 +206,7 @@ struct GlassDock: View {
                 VStack(spacing: 3) {
                     Image(systemName: tab.symbol)
                         .font(.system(size: iconSize, weight: .semibold))
+                        .symbolEffect(.bounce, value: bounceCounts[tab.tag] ?? 0)
                     if labelMode == .always && showLabels {
                         Text(tab.title)
                             .font(.system(size: labelSize, weight: selected ? .semibold : .regular))
@@ -228,7 +235,10 @@ struct GlassDock: View {
     }
 
     private func select(_ tag: Int) {
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+        if Motion.enabled {
+            bounceCounts[tag, default: 0] += 1
+        }
+        withMotionAnimation(Motion.snappy) {
             selection = tag
         }
     }
@@ -266,7 +276,7 @@ struct DockStylePickerView: View {
     private func styleCard(_ style: DockStyle) -> some View {
         let selected = DockStyle.from(tabBarStyle) == style
         return Button(action: {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+            withMotionAnimation(Motion.snappy) {
                 tabBarStyle = style.rawValue
             }
         }) {
@@ -283,6 +293,7 @@ struct DockStylePickerView: View {
                     if selected {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundColor(AppTheme.from(themeColor).color)
+                            .transition(.scale.combined(with: .opacity))
                     }
                 }
             }

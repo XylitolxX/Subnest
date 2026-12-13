@@ -15,6 +15,7 @@ struct SettingsView: View {
     @AppStorage("glassCards") private var glassCards: Bool = false
     @AppStorage("tabBarStyle") private var tabBarStyle: String = "original"
     @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
+    @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
 
     private var appIconLabel: String {
         switch appIcon {
@@ -50,8 +51,10 @@ struct SettingsView: View {
                         .font(.largeTitle)
                         .fontWeight(.bold)
                         .padding(.top, 8)
+                        .entrance(0)
 
                     userCard
+                        .entrance(1)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("功能")
@@ -105,6 +108,7 @@ struct SettingsView: View {
                         }
                         .cardStyle(padding: 18)
                     }
+                    .entrance(2)
 
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -119,7 +123,11 @@ struct SettingsView: View {
                                     .foregroundColor(.secondary)
                                 HStack(spacing: 14) {
                                     ForEach(AppTheme.allCases) { theme in
-                                        Button(action: { themeColor = theme.rawValue }) {
+                                        Button(action: {
+                                            withMotionAnimation(.easeInOut(duration: 0.35)) {
+                                                themeColor = theme.rawValue
+                                            }
+                                        }) {
                                             ZStack {
                                                 Circle()
                                                     .fill(theme.color)
@@ -128,10 +136,11 @@ struct SettingsView: View {
                                                     Image(systemName: "checkmark")
                                                         .font(.system(size: 14, weight: .bold))
                                                         .foregroundColor(.white)
+                                                        .transition(.scale.combined(with: .opacity))
                                                 }
                                             }
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(PressableButtonStyle(scale: 0.88))
                                         .accessibilityLabel(theme.label)
                                     }
                                     Spacer()
@@ -147,6 +156,8 @@ struct SettingsView: View {
                                       selection: $cornerStyle)
                             Divider()
                             Toggle("液态玻璃卡片", isOn: $glassCards)
+                            Divider()
+                            Toggle("动效", isOn: $animationsEnabled)
                             Divider()
                             NavigationLink {
                                 DockStylePickerView()
@@ -184,6 +195,7 @@ struct SettingsView: View {
                         }
                         .cardStyle(padding: 18)
                     }
+                    .entrance(3)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("外观")
@@ -197,6 +209,7 @@ struct SettingsView: View {
                         }
                         .cardStyle(padding: 14)
                     }
+                    .entrance(4)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("其他")
@@ -223,6 +236,7 @@ struct SettingsView: View {
                         }
                         .cardStyle(padding: 18)
                     }
+                    .entrance(5)
                 }
                 .padding(16)
                 .padding(.bottom, 24)
@@ -271,12 +285,14 @@ struct SettingsView: View {
             }
             .cardStyle()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(scale: 0.98))
     }
 
     private func appearanceCard(value: String, title: String, dark: Bool?) -> some View {
         let selected = appearance == value
-        return Button(action: { appearance = value }) {
+        return Button(action: {
+            withMotionAnimation(Motion.snappy) { appearance = value }
+        }) {
             VStack(alignment: .leading, spacing: 10) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -322,7 +338,7 @@ struct SettingsView: View {
                     .stroke(selected ? AppTheme.from(themeColor).color : Color.clear, lineWidth: 2.5)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(scale: 0.97))
     }
 
     private func previewBackground(dark: Bool?) -> Color {
@@ -549,16 +565,18 @@ struct AppIconPickerView: View {
                                     if appIcon == option.id {
                                         Image(systemName: "checkmark.circle.fill")
                                             .foregroundColor(.accentColor)
+                                            .transition(.scale.combined(with: .opacity))
                                     }
                                 }
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableButtonStyle(scale: 0.97))
                         .cardStyle(padding: 8)
                     }
                 }
+                .animation(Motion.enabled ? Motion.snappy : nil, value: appIcon)
 
                 if let errorMessage = errorMessage {
                     Text(errorMessage)

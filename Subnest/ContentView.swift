@@ -6,6 +6,7 @@ struct ContentView: View {
     @AppStorage("themeColor") private var themeColor: String = "purple"
     @AppStorage("tabBarStyle") private var tabBarStyle: String = "original"
     @AppStorage("showTabBarLabels") private var showTabBarLabels: Bool = true
+    @AppStorage("animationsEnabled") private var animationsEnabled: Bool = true
     @State private var selection: Int = 0
     /// URL Scheme（subnest://add-transaction?...）带来的预填记账请求
     @State private var urlPrefill: TransactionPrefill? = nil
@@ -60,8 +61,12 @@ struct ContentView: View {
                           tabs: dockTabs,
                           style: dockStyle,
                           showLabels: showTabBarLabels)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        // 切换 Dock 样式时容器形变/滑入滑出；主题色切换时全界面颜色平滑过渡
+        .animation(animationsEnabled ? Motion.spring : nil, value: tabBarStyle)
+        .animation(animationsEnabled ? .easeInOut(duration: 0.35) : nil, value: themeColor)
         .onChange(of: showTransactionsTab) { _, newValue in
             if !newValue && selection == 1 {
                 selection = 0

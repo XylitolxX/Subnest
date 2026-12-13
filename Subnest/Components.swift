@@ -430,7 +430,7 @@ struct CircleButton: View {
                 .frame(width: 48, height: 48)
                 .nativeGlass(in: Circle(), interactive: true)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 }
 
@@ -455,7 +455,7 @@ struct ThemeCapsuleButton: View {
             .padding(.vertical, 12)
             .background(Capsule().fill(AppTheme.from(themeColor).color))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 }
 
@@ -500,6 +500,7 @@ struct AvatarCircle: View {
     @AppStorage("themeColor") private var themeColor: String = "purple"
     @AppStorage("avatarVersion") private var avatarVersion: Int = 0
     var size: CGFloat = 56
+    @State private var bounceScale: CGFloat = 1
 
     var body: some View {
         Group {
@@ -518,7 +519,18 @@ struct AvatarCircle: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .scaleEffect(bounceScale)
         .id(avatarVersion)
+        .onChange(of: avatarVersion) { _, _ in
+            // 更换/移除头像后轻微弹跳一下
+            guard Motion.enabled else { return }
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) {
+                bounceScale = 0.85
+            }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.55).delay(0.12)) {
+                bounceScale = 1
+            }
+        }
     }
 }
 
@@ -563,18 +575,20 @@ struct MonthSwitcher: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.secondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle(scale: 0.85))
 
             Text(Format.monthTitle(month))
                 .font(titleFont)
                 .fontWeight(.bold)
+                .contentTransition(.numericText())
+                .animation(Motion.enabled ? Motion.snappy : nil, value: month)
 
             Button(action: { month = DateUtil.addMonths(1, to: month) }) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.secondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle(scale: 0.85))
         }
     }
 }

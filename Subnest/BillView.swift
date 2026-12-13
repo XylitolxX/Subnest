@@ -16,7 +16,7 @@ enum ChartPeriod: String, CaseIterable, Identifiable {
 }
 
 struct ChartPoint: Identifiable {
-    var id = UUID()
+    var id: String { label }
     var label: String
     var subscription: Double
     var flow: Double
@@ -24,7 +24,7 @@ struct ChartPoint: Identifiable {
 }
 
 struct SeriesPoint: Identifiable {
-    var id = UUID()
+    var id: String { "\(label)-\(series)" }
     var label: String
     var series: String
     var value: Double
@@ -43,6 +43,10 @@ struct BillView: View {
     @State private var period: ChartPeriod = .monthly
     @State private var distributionSegment: BillSegment = .all
     @State private var showingDaily = false
+    /// 柱状图生长进度（0→1，首次出现时动画）
+    @State private var chartProgress: Double = 0
+    /// 支出分布条生长进度
+    @State private var distributionProgress: Double = 0
 
     private var range: (start: Date, end: Date) { DateUtil.monthRange(month) }
     private var subscriptionTotal: Double { store.subscriptionExpense(from: range.start, to: range.end) }
@@ -65,15 +69,21 @@ struct BillView: View {
         ScrollView {
             VStack(spacing: 16) {
                 header
+                    .entrance(0)
                 gradientCard
+                    .entrance(1)
                 highlightRow
+                    .entrance(2)
                 chartCard
+                    .entrance(3)
                 distributionCard
+                    .entrance(4)
                 Text("循环订阅按续费计划计入，买断仅在购买日期计入一次，未来日期标为预计；流水按消费日期计入。两者独立统计，不会自动合并或去重。退款会抵扣当月流水支出。外币订阅在汇总中按近似汇率折算人民币。")
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
+                    .entrance(5)
             }
             .padding(16)
             .padding(.bottom, 24)
@@ -118,21 +128,26 @@ struct BillView: View {
 
             HStack {
                 MonthSwitcher(month: $month, titleFont: .title3)
-                Button(action: { hideAmounts.toggle() }) {
+                Button(action: {
+                    withMotionAnimation(Motion.snappy) { hideAmounts.toggle() }
+                }) {
                     Image(systemName: hideAmounts ? "eye.slash" : "eye")
                         .foregroundColor(.secondary)
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(scale: 0.85))
                 Spacer()
                 Button("每日账单") { showingDaily = true }
                     .font(.subheadline)
                     .foregroundColor(theme.color)
+                    .buttonStyle(PressableButtonStyle(scale: 0.94))
             }
 
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(Format.money(headlineTotal, hidden: hideAmounts))
                         .font(.system(size: 40, weight: .bold))
+                        .numericRoll(hideAmounts ? 0 : headlineTotal)
                     Text("含按续费计划推算的订阅支出")
                         .font(.footnote)
                         .foregroundColor(.secondary)
@@ -144,6 +159,7 @@ struct BillView: View {
                         .foregroundColor(.secondary)
                     Text(Format.money(balance, hidden: hideAmounts))
                         .font(.headline)
+                        .numericRoll(hideAmounts ? 0 : balance)
                 }
             }
 
@@ -157,6 +173,7 @@ struct BillView: View {
                     }
                     Text(Format.money(subscriptionTotal, hidden: hideAmounts))
                         .font(.headline)
+                        .numericRoll(hideAmounts ? 0 : subscriptionTotal)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -167,6 +184,7 @@ struct BillView: View {
                     }
                     Text(Format.money(flowTotal, hidden: hideAmounts))
                         .font(.headline)
+                        .numericRoll(hideAmounts ? 0 : flowTotal)
                 }
                 Spacer()
             }
@@ -201,6 +219,7 @@ struct BillView: View {
                     Text(Format.money(sub.amount, currency: sub.currency, hidden: hideAmounts))
                         .font(.title3)
                         .fontWeight(.bold)
+                        .numericRoll(hideAmounts ? 0 : sub.amount)
                     Text(sub.name)
                         .font(.footnote)
                         .foregroundColor(.secondary)
@@ -227,6 +246,7 @@ struct BillView: View {
                     Text(Format.money(record.amount, hidden: hideAmounts))
                         .font(.title3)
                         .fontWeight(.bold)
+                        .numericRoll(hideAmounts ? 0 : record.amount)
                     Text(record.note.isEmpty ? record.category : record.note)
                         .font(.footnote)
                         .foregroundColor(.secondary)
@@ -365,6 +385,7 @@ struct BillView: View {
                     Text(Format.money(subAverage, hidden: hideAmounts))
                         .font(.headline)
                         .foregroundColor(theme.color)
+                        .numericRoll(hideAmounts ? 0 : subAverage)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("流水\(averageLabel)")
@@ -373,6 +394,7 @@ struct BillView: View {
                     Text(Format.money(flowAverage, hidden: hideAmounts))
                         .font(.headline)
                         .foregroundColor(Palette.flowOrange)
+                        .numericRoll(hideAmounts ? 0 : flowAverage)
                 }
                 Spacer()
             }
@@ -381,13 +403,13 @@ struct BillView: View {
                 ForEach(seriesPoints) { point in
                     BarMark(
                         x: .value("时间", point.label),
-                        y: .value("金额", point.value)
+                        y: .value("金额", point.value * chartProgress)
                     )
                     .foregroundStyle(by: .value("类型", point.series))
                     .cornerRadius(4)
                 }
                 if averageTotal > 0 {
-                    RuleMark(y: .value("平均", averageTotal))
+                    RuleMark(y: .value("平均", averageTotal * chartProgress))
                         .foregroundStyle(Color.green)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 }
@@ -397,7 +419,20 @@ struct BillView: View {
                 "流水": Palette.flowOrange
             ])
             .chartLegend(.hidden)
+            .chartYScale(domain: 0...max(points.map { $0.total }.max() ?? 1, 1))
             .frame(height: 190)
+            .animation(Motion.enabled ? Motion.spring : nil, value: period)
+            .animation(Motion.enabled ? Motion.spring : nil, value: month)
+            .onAppear {
+                guard chartProgress == 0 else { return }
+                if Motion.enabled {
+                    withAnimation(.spring(response: 0.8, dampingFraction: 0.9).delay(0.2)) {
+                        chartProgress = 1
+                    }
+                } else {
+                    chartProgress = 1
+                }
+            }
 
             HStack(spacing: 18) {
                 legendDot(color: theme.color, text: "订阅")
@@ -493,21 +528,39 @@ struct BillView: View {
                             Text(Format.money(item.amount, hidden: hideAmounts))
                                 .font(.subheadline)
                                 .fontWeight(.semibold)
+                                .numericRoll(hideAmounts ? 0 : item.amount)
                         }
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Color(.systemGray5))
                                 Capsule()
                                     .fill(theme.color)
-                                    .frame(width: maxValue > 0 ? geo.size.width * CGFloat(item.amount / maxValue) : 0)
+                                    .frame(width: maxValue > 0
+                                           ? geo.size.width * CGFloat(item.amount / maxValue * distributionProgress)
+                                           : 0)
                             }
                         }
                         .frame(height: 8)
+                        .animation(Motion.enabled ? Motion.spring : nil, value: item.amount)
+                        .animation(Motion.enabled ? Motion.spring : nil, value: maxValue)
                     }
+                    .transition(.opacity)
                 }
             }
         }
         .cardStyle()
+        .animation(Motion.enabled ? Motion.spring : nil, value: distributionSegment)
+        .animation(Motion.enabled ? Motion.spring : nil, value: month)
+        .onAppear {
+            guard distributionProgress == 0 else { return }
+            if Motion.enabled {
+                withAnimation(.spring(response: 0.8, dampingFraction: 0.9).delay(0.3)) {
+                    distributionProgress = 1
+                }
+            } else {
+                distributionProgress = 1
+            }
+        }
     }
 }
 
